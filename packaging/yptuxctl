@@ -1,0 +1,67 @@
+#!/bin/sh
+# Controls a running yptux, for global shortcuts and status bars.
+set -u
+
+name=io.github.yptux.App
+path=/io/github/yptux/App
+interface=io.github.yptux.Control
+
+usage() {
+    echo "usage: yptuxctl toggle|stop|show|mini|status [--waybar]" >&2
+    exit 2
+}
+
+die() {
+    echo "yptuxctl: $1" >&2
+    exit 1
+}
+
+# Calls a method and leaves its string result, if any, in $result.
+call() {
+    if command -v gdbus >/dev/null 2>&1; then
+        out=$(gdbus call --session --timeout 15 --dest "$name" \
+            --object-path "$path" --method "$interface.$1" 2>&1) || fail
+        result=${out#"('"}
+        result=${result%"',)"}
+    elif command -v busctl >/dev/null 2>&1; then
+        out=$(busctl --user --timeout=15 call "$name" "$path" "$interface" "$1" 2>&1) || fail
+        result=${out#'s "'}
+        result=${result%'"'}
+    else
+        die "needs gdbus or busctl"
+    fi
+    result=$(printf '%s\n' "$result" | sed 's/\\\(.\)/\1/g')
+}
+
+fail() {
+    case $out in
+    *ServiceUnknown* | *"not provided"* | *"not activatable"*)
+        die "yptux is not running"
+        ;;
+    *) die "$out" ;;
+    esac
+}
+
+[ $# -ge 1 ] || usage
+command=$1
+shift
+case $command in
+toggle) method=Toggle ;;
+stop) method=Stop ;;
+show) method=Show ;;
+mini) method=Mini ;;
+status)
+    method=Status
+    if [ "${1-}" = --waybar ]; then
+        method=Waybar
+        shift
+    fi
+    ;;
+*) usage ;;
+esac
+[ $# -eq 0 ] || usage
+
+call "$method"
+case $command in
+status) printf '%s\n' "$result" ;;
+esac

@@ -1,0 +1,25 @@
+[Desktop Entry]
+Type=Application
+Name=yptux
+GenericName=Study Timer
+Comment=Unofficial YPT (Yeolpumta) study timer
+Exec=yptux
+Icon=io.github.yptux
+Terminal=false
+Categories=Education;
+Keywords=YPT;Yeolpumta;study;timer;pomodoro;
+StartupWMClass=io.github.yptux
+X-GNOME-UsesNotifications=true
+Actions=toggle;stop;mini;
+
+[Desktop Action toggle]
+Name=Start or Pause Timer
+Exec=yptuxctl toggle
+
+[Desktop Action stop]
+Name=Stop Timer
+Exec=yptuxctl stop
+
+[Desktop Action mini]
+Name=Mini Player
+Exec=yptuxctl mini
