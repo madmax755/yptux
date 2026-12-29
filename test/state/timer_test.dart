@@ -151,17 +151,18 @@ void main() {
       h.flush();
     });
 
-    fakeTest('ticks once a second only while running or paused', (h) {
+    fakeTest('ticks only when a shown minute changes', (h) {
       h.boot();
+      h.timer.start(maths);
+      h.elapse(seconds(1));
+      // A poll answering would be heard too.
+      h.api.gates['dayLog'] = h.neverCompletes();
       var ticks = 0;
       h.timer.addListener(() => ticks++);
-      h.elapse(seconds(10));
+      h.elapse(seconds(58));
       expect(ticks, 0);
-      h.timer.start(maths);
-      h.flush();
-      ticks = 0;
-      h.elapse(seconds(10));
-      expect(ticks, 10);
+      h.elapse(seconds(1));
+      expect(ticks, 1);
       h.timer.stop();
       h.flush();
       ticks = 0;

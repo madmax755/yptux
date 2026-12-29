@@ -131,8 +131,10 @@ class HttpYptApi implements YptApi {
     if (date != StudyDay.of(_now()) || dated.sessions.isNotEmpty) return dated;
     // YPT buckets days in the account's timezone, which may not be ours.
     final current = await _dayLog(date, const {});
+    // Unless it is plainly about today it may be the last day with data.
     final better =
-        current.sessions.isNotEmpty || (!_hasData(dated) && _hasData(current));
+        current.sessions.any((s) => StudyDay.of(s.start) == date) ||
+        (!_hasData(dated) && current.isStudying);
     return better ? current : dated;
   }
 
@@ -216,7 +218,7 @@ class HttpYptApi implements YptApi {
   Future<Subject> createSubject(String title, int color) async {
     final json = await _post('/user/subject/create', {
       'title': title,
-      'color': color,
+      'color': _argb(color),
     });
     final created = asMap(json['sb'] ?? json['subject']);
     return (created == null ? null : parseSubject(created)) ??
@@ -227,7 +229,7 @@ class HttpYptApi implements YptApi {
   Future<void> updateSubject(Subject subject) => _post('/user/subject/edit', {
     'id': subject.id,
     'title': subject.title,
-    'color': subject.color,
+    'color': _argb(subject.color),
     'is_archived': subject.archived,
   });
 
@@ -358,7 +360,7 @@ class HttpYptApi implements YptApi {
   @override
   Future<void> createDDay(String title, DateTime date, int color) => _post(
     '/user/d-day/create',
-    {'title': title, 'date': StudyDay.format(date), 'color': color},
+    {'title': title, 'date': StudyDay.format(date), 'color': _argb(color)},
   );
 
   @override
@@ -420,6 +422,9 @@ class HttpYptApi implements YptApi {
 
   @override
   void close() => _client.close();
+
+  /// YPT's Java types hold colours as signed 32-bit integers.
+  int _argb(int color) => color.toSigned(32);
 
   String _iso(DateTime instant) => instant.toUtc().toIso8601String();
 

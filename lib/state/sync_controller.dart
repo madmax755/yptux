@@ -26,6 +26,9 @@ class SyncControllerImpl extends SyncController {
   static const _lastRetry = Duration(minutes: 5);
   static const _keepDelivered = Duration(days: 3);
 
+  /// The longest the day log is expected to trail a request.
+  static const _logLag = Duration(minutes: 1);
+
   final AuthControllerImpl auth;
   final YptApi api;
   final SettingsController settings;
@@ -99,7 +102,9 @@ class SyncControllerImpl extends SyncController {
 
   Future<void> _load() async {
     final json = await _store.read();
-    for (final item in json?['slices'] as List? ?? const []) {
+    final stored = json?['slices'] ?? const [];
+    // Whatever is not understood is written back, never dropped.
+    for (final item in stored is List ? stored : [stored]) {
       try {
         final slice = Slice.fromJson(item as Map<String, dynamic>);
         _slices.putIfAbsent(slice.id, () => slice);
@@ -153,7 +158,11 @@ class SyncControllerImpl extends SyncController {
       _slices.remove(slice.id);
     }
     notifyListeners();
-    await save();
+    try {
+      await save();
+    } catch (_) {
+      // Gone for this run; the next successful save drops them for good.
+    }
   }
 
   Future<void> _drain({required bool includeStuck}) async {
@@ -184,6 +193,35 @@ class SyncControllerImpl extends SyncController {
     }();
   }
 
+  /// Retries what failed earlier, and is false if that failed again.
+  /// A start must not overtake a stop, or YPT keeps timing the stopped session
+  /// until then. Call from inside [inOrder].
+  Future<bool> sendBacklog() async {
+    try {
+      await load();
+    } catch (_) {
+      return true;
+    }
+    // Untried ones were finished after this turn was taken.
+    final backlog =
+        slices
+            .where((s) => !s.delivered && !s.stuck && !_fresh.contains(s.id))
+            .toList()
+          ..sort((a, b) => a.start.compareTo(b.start));
+    for (final slice in backlog) {
+      if (!await _deliver(slice)) return false;
+    }
+    return true;
+  }
+
+  /// A start was just sent, which makes YPT record what it was still timing,
+  /// perhaps a session whose own start or stop went unanswered.
+  void startSent() {
+    for (final slice in _slices.values) {
+      if (!slice.delivered && slice.sentAt != null) slice.sentAt = _now();
+    }
+  }
+
   Future<void> _attempt(Slice slice, {Future<void>? after}) {
     if (!_lined.add(slice.id)) return Future.value();
     return inOrder(() async {
@@ -200,14 +238,18 @@ class SyncControllerImpl extends SyncController {
     });
   }
 
-  Future<void> _deliver(Slice slice) async {
+  /// False if a request for [slice] failed.
+  Future<bool> _deliver(Slice slice) async {
+    // Waiting for its account's next sign-in, it is no longer fresh.
+    if (slice.userId != auth.userId) _fresh.remove(slice.id);
     if (_disposed ||
         slice.userId != auth.userId ||
         slice.delivered ||
         !contains(slice)) {
-      return;
+      return true;
     }
-    final replay = !_fresh.remove(slice.id) || slice.startUncertain;
+    var ok = true;
+    final replay = !_fresh.remove(slice.id) || slice.unverified;
     try {
       if (replay) {
         await _replay(slice);
@@ -218,11 +260,12 @@ class SyncControllerImpl extends SyncController {
       }
       _retryDelay = _firstRetry;
     } on YptException catch (e) {
+      ok = false;
       if (e.kind == YptErrorKind.rejected || e.kind == YptErrorKind.protocol) {
         slice.rejections++;
       }
     }
-    if (_disposed) return;
+    if (_disposed) return ok;
     notifyListeners();
     try {
       await save();
@@ -230,6 +273,7 @@ class SyncControllerImpl extends SyncController {
       // Still queued in memory; the day-log check covers a repeat.
     }
     if (_draining == null) _scheduleRetry();
+    return ok;
   }
 
   /// An earlier attempt may have arrived, and the server's running session may
@@ -244,57 +288,88 @@ class SyncControllerImpl extends SyncController {
         : await auth.guard(() => api.dayLog(today));
 
     final live = liveSlice();
+    // While a newer start is unanswered the log may still show what it ended.
+    if (live != null && !live.serverStarted && _mayStillArrive(live)) return;
     final since = current.activeSince ?? log.activeSince;
     final studying = current.isStudying || log.isStudying;
     final activeSubject = current.activeSubject ?? log.activeSubject;
-    // A live session YPT acknowledged replaced whatever ran before it.
+    final others = [..._slices.values, ?live];
+    // A live session YPT acknowledged replaced whatever ran before it. Else
+    // the running session is that of the slice starting closest to it.
     final stillRunning =
         !(live?.serverStarted ?? false) &&
         studying &&
         since != null &&
         startsNear(since, slice.start) &&
-        (live == null ||
-            since.difference(slice.start).abs() <=
-                since.difference(live.start).abs()) &&
-        (activeSubject == null || subjectKey(activeSubject) == slice.key);
+        (activeSubject == null || slice.isFor(activeSubject)) &&
+        !others.any(
+          (o) =>
+              o.id != slice.id &&
+              (activeSubject == null || o.isFor(activeSubject)) &&
+              since.difference(o.start).abs() <
+                  since.difference(slice.start).abs(),
+        );
 
-    final others = [..._slices.values, ?live];
     if (!stillRunning && log.sessions.any((s) => records(s, slice, others))) {
       slice.delivered = true;
-    } else if (slice.negligible && !stillRunning) {
-      _slices.remove(slice.id);
-    } else {
-      // A stop ends whatever YPT is timing, so it is only safe when that is
-      // this slice or nothing at all.
-      await _send(
-        slice,
-        stop:
-            stillRunning || (slice.serverStarted && live == null && !studying),
-      );
+      return;
     }
+    if (!stillRunning) {
+      // Kept even when negligible: the running session may yet show up, and
+      // must then be known as ours.
+      if (_mayStillArrive(slice)) return;
+      // Acknowledged and not replaced, it still needs its stop.
+      if (slice.negligible && (!slice.serverStarted || live != null)) {
+        _slices.remove(slice.id);
+        return;
+      }
+    }
+    // A stop ends whatever YPT is timing, so it is only safe when that is
+    // this slice or nothing at all.
+    await _send(
+      slice,
+      stop: stillRunning || (slice.serverStarted && live == null && !studying),
+    );
+  }
+
+  /// A request the log does not show yet; posting again would count twice.
+  bool _mayStillArrive(Slice slice) {
+    final sent = slice.sentAt;
+    return sent != null && _now().difference(sent).abs() < _logLag;
   }
 
   Future<void> _send(Slice slice, {required bool stop}) async {
-    if (stop) {
-      final log = await auth.guard(
-        () => api.stopStudy(
-          subject: slice.subject,
-          start: slice.start,
-          studied: slice.studied,
-        ),
-      );
-      slice.delivered = true;
-      if (log != null && !_disposed) onDayLog?.call(log);
-    } else {
-      await auth.guard(
-        () => api.recordSession(
-          subject: slice.subject,
-          start: slice.start,
-          studied: slice.studied,
-        ),
-      );
-      slice.delivered = true;
+    DayLog? log;
+    try {
+      if (stop) {
+        log = await auth.guard(
+          () => api.stopStudy(
+            subject: slice.subject,
+            start: slice.start,
+            studied: slice.studied,
+          ),
+        );
+      } else {
+        await auth.guard(
+          () => api.recordSession(
+            subject: slice.subject,
+            start: slice.start,
+            studied: slice.studied,
+          ),
+        );
+      }
+    } on YptException catch (e) {
+      final refusedStop = stop && e.kind == YptErrorKind.rejected;
+      // Either way, the log may not yet show what YPT is really doing.
+      if (e.isNetwork || refusedStop) slice.sentAt = _now();
+      // Refused long after: YPT is not timing it, so record it instead.
+      if (refusedStop && _now().difference(slice.end) >= _logLag) {
+        slice.serverStarted = false;
+      }
+      rethrow;
     }
+    slice.delivered = true;
+    if (log != null && !_disposed) onDayLog?.call(log);
   }
 
   void _scheduleRetry() {

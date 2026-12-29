@@ -21,13 +21,13 @@ class FileJsonStore implements JsonStore {
   @override
   Future<Map<String, dynamic>?> read() => _queued(() async {
     if (!await file.exists()) return null;
+    // A file that cannot be read throws and stays where it is.
+    final bytes = await file.readAsBytes();
     try {
-      final json = jsonDecode(await file.readAsString());
+      final json = jsonDecode(utf8.decode(bytes));
       if (json is Map<String, dynamic>) return json;
     } on FormatException {
       // Set aside below.
-    } on FileSystemException {
-      // Also thrown for bytes that are not UTF-8.
     }
     await file.rename('${file.path}.corrupt');
     return null;
