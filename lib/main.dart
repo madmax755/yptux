@@ -55,7 +55,7 @@ Future<void> main() async {
         RemoteCommand.mini => app.toggleMini(),
       };
     },
-    status: () => running == null ? {} : controlStatus(running!.timer),
+    status: () => running == null ? {} : controlStatus(running.timer),
   );
   if (!first) exit(0);
 
@@ -188,6 +188,8 @@ class _App {
   Future<void> quit() async {
     if (_quitting) return;
     _quitting = true;
+    // Gone at once, even if telling YPT takes a moment.
+    await window.hide();
     await timer.stop().timeout(_quitBudget, onTimeout: () {});
     await window.quit();
   }

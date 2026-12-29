@@ -141,8 +141,9 @@ class _Status extends StatelessWidget {
     select: (t) => switch (t.phase) {
       TimerPhase.running => 'Studying',
       TimerPhase.paused => 'Paused for ${formatShort(t.pausedFor)}',
-      TimerPhase.idle =>
-        t.lastUsed == null ? 'Pick a subject to start' : 'Ready when you are',
+      TimerPhase.idle when t.lastUsed != null => 'Ready when you are',
+      TimerPhase.idle when t.subjects.isEmpty => 'Add a subject to start',
+      TimerPhase.idle => 'Pick a subject to start',
     },
     builder: (context, status) => Text(status, style: context.text.bodySmall),
   );

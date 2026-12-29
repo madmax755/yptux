@@ -42,6 +42,8 @@ class DDaySection extends StatelessWidget {
           ),
           if (days.isEmpty && planner.loading)
             const LoadingView('Loading D-days')
+          else if (days.isEmpty && planner.error != null)
+            const MessageView(title: "D-days aren't loaded")
           else if (days.isEmpty)
             const MessageView(
               title: 'No D-days',

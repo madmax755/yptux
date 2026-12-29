@@ -7,6 +7,7 @@ import 'package:flutter/widgets.dart' show Offset, Rect, Size;
 import 'package:window_manager/window_manager.dart';
 
 import '../state/controllers.dart';
+import '../storage/json_store.dart';
 
 /// Wayland compositors ignore some requests (position, always on top); every
 /// call here is still safe to make.
@@ -89,18 +90,22 @@ class WindowControllerImpl extends WindowController with WindowListener {
 
   Future<void> hide() => windowManager.hide();
 
-  /// Closes the window, which ends the GTK application.
+  /// Saves the window size and ends the process; callers finish their own
+  /// writes first.
+  ///
+  /// Not windowManager.destroy(): disposing the view while a frame is being
+  /// drawn aborts inside Flutter's GTK embedder ("g_mutex_clear() called on
+  /// uninitialised or locked mutex"), which happens on any quit that changes
+  /// what is on screen, such as quitting with the timer running.
   Future<void> quit() async {
     if (_quitting) return;
     _quitting = true;
-    // destroy() reports a close of its own; handling it would destroy twice and
-    // crash.
     windowManager.removeListener(this);
     if (_saveTimer?.isActive ?? false) {
       _saveTimer!.cancel();
       await _save();
     }
-    await windowManager.destroy();
+    exit(0);
   }
 
   @override
@@ -150,9 +155,8 @@ Future<Size?> loadWindowSize(File file) async {
 Future<void> saveWindowSize(File file, Size size) async {
   try {
     await file.parent.create(recursive: true);
-    await file.writeAsString(
-      jsonEncode({'width': size.width, 'height': size.height}),
-    );
+    await FileJsonStore(file)
+        .write({'width': size.width, 'height': size.height});
   } on FileSystemException {
     // Not worth bothering the user about.
   }

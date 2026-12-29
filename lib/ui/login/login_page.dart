@@ -19,6 +19,7 @@ class LoginPage extends StatefulWidget {
 class _LoginPageState extends State<LoginPage> {
   final _email = TextEditingController();
   final _password = TextEditingController();
+  final _passwordFocus = FocusNode();
   bool _obscure = true;
   bool _viaGoogle = false;
 
@@ -26,6 +27,7 @@ class _LoginPageState extends State<LoginPage> {
   void dispose() {
     _email.dispose();
     _password.dispose();
+    _passwordFocus.dispose();
     super.dispose();
   }
 
@@ -36,7 +38,22 @@ class _LoginPageState extends State<LoginPage> {
     if (email.isEmpty || _password.text.isEmpty) return;
     setState(() => _viaGoogle = false);
     TextInput.finishAutofillContext();
-    unawaited(auth.signIn(email, _password.text));
+    unawaited(_signIn(auth, email));
+  }
+
+  /// The fields are disabled while signing in, which drops focus. After a
+  /// failure, put it back with the password selected, ready to be retyped.
+  Future<void> _signIn(AuthController auth, String email) async {
+    await auth.signIn(email, _password.text);
+    if (!mounted || auth.phase != AuthPhase.signedOut) return;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      _passwordFocus.requestFocus();
+      _password.selection = TextSelection(
+        baseOffset: 0,
+        extentOffset: _password.text.length,
+      );
+    });
   }
 
   void _google() {
@@ -85,6 +102,7 @@ class _LoginPageState extends State<LoginPage> {
                   const SizedBox(height: 10),
                   TextField(
                     controller: _password,
+                    focusNode: _passwordFocus,
                     enabled: !busy,
                     obscureText: _obscure,
                     autofillHints: const [AutofillHints.password],

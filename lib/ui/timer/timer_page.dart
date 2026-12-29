@@ -30,7 +30,7 @@ class _TimerPageState extends State<TimerPage> {
   Widget build(BuildContext context) => LayoutBuilder(
     builder: (context, constraints) {
       final width = constraints.maxWidth;
-      if (width < 760) {
+      if (width < 600) {
         return const SingleChildScrollView(
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -73,7 +73,7 @@ class _TimerPageState extends State<TimerPage> {
           ),
           const VerticalDivider(),
           SizedBox(
-            width: (width * 0.32).clamp(300, 440),
+            width: (width * 0.32).clamp(240, 440),
             child: ColoredBox(
               color: context.palette.surface,
               child: const SubjectPane(scrolls: true),

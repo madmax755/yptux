@@ -110,7 +110,11 @@ class _TodoSectionState extends State<TodoSection> {
           if (todos.isEmpty && planner.loading)
             const LoadingView('Loading to-dos')
           else if (todos.isEmpty)
-            const MessageView(title: 'Nothing planned for this day')
+            MessageView(
+              title: planner.error == null
+                  ? 'Nothing planned for this day'
+                  : "To-dos aren't loaded",
+            )
           else ...[
             for (final todo in todos) _TodoRow(todo),
             const SizedBox(height: 8),

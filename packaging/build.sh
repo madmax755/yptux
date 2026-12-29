@@ -114,7 +114,7 @@ Architecture: amd64
 Maintainer: yptux contributors <noreply@github.com>
 Installed-Size: $(du -sk "$deb/usr" | cut -f1)
 Depends: $dependency_list
-Recommends: xdg-utils
+Recommends: xdg-utils, fonts-noto-cjk
 Section: education
 Priority: optional
 Description: Unofficial YPT (Yeolpumta) study timer

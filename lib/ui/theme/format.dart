@@ -9,9 +9,10 @@ const _weekdays = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 
 String _two(int n) => n.toString().padLeft(2, '0');
 
-/// `1h 24m`, for lists and totals.
+/// `1h 24m`, for lists and totals. Some time is never shown as none.
 String formatShort(Duration d) {
   final minutes = d.inMinutes;
+  if (minutes == 0 && d > Duration.zero) return '<1m';
   if (minutes < 60) return '${minutes}m';
   final rest = minutes % 60;
   return rest == 0 ? '${minutes ~/ 60}h' : '${minutes ~/ 60}h ${rest}m';
