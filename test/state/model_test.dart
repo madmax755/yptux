@@ -427,10 +427,11 @@ class _Run {
           subject == a.subject &&
           start.difference(a.start).abs() < const Duration(seconds: 2);
       // Two real stretches can begin that close; more records than that not.
+      // One alone may carry the server's own, later, start.
       expect(
         long.where((b) => near(b.subject, b.start)).length,
         lessThanOrEqualTo(
-          stretches.where((s) => near(s.subject.title, s.start)).length,
+          max(1, stretches.where((s) => near(s.subject.title, s.start)).length),
         ),
         reason: 'recorded twice: ${a.subject} at ${a.start}',
       );
