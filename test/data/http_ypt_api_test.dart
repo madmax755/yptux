@@ -211,6 +211,31 @@ void main() {
     expect(subjects.map((s) => s.id), ids.reversed);
   });
 
+  test('colours go out as the signed 32-bit integers YPT stores', () async {
+    await api.createSubject('Latin', 0xFF112233);
+    expect(lastBody()['color'], -15654349);
+    await api.createDDay('Exam', _clock(), 0xFF000000);
+    expect(lastBody()['color'], -16777216);
+  });
+
+  test('the last day with data does not pass for today', () async {
+    final stale = _mocked(
+      (request) => _json({
+        's': true,
+        'dl': request.url.queryParameters.containsKey('date')
+            ? {'sm': 0}
+            : {
+                'dt': '2026-12-20',
+                'sm': 3600000,
+                'ls': [
+                  {'sb': 'Maths', 'sm': 3600000, 'st': '2026-12-20T10:00:00'},
+                ],
+              },
+      }),
+    );
+    expect((await stale.dayLog(_today)).total, Duration.zero);
+  });
+
   test('groups, members and rankings', () async {
     final groups = await api.groups();
     expect(groups, hasLength(2));

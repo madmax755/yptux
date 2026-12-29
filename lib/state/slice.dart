@@ -1,3 +1,5 @@
+import 'dart:math';
+
 import '../data/models.dart';
 import '../storage/codecs.dart';
 
@@ -22,7 +24,7 @@ class Slice {
     this.seenInLog = false,
     this.elsewhere = false,
     this.delivered = false,
-    this.reflected = false,
+    this.unverified = false,
     this.target,
     this.rejections = 0,
   });
@@ -31,13 +33,12 @@ class Slice {
     userId: j['userId'] as int,
     subject: decodeSubject(j['subject'] as Map<String, dynamic>),
     start: decodeInstant(j['start'])!,
-    studied: Duration(milliseconds: j['studied'] as int),
+    studied: Duration(milliseconds: max(0, j['studied'] as int)),
     serverStarted: j['serverStarted'] as bool,
     confirmedAt: decodeInstant(j['confirmedAt']),
     seenInLog: j['seenInLog'] as bool? ?? false,
     elsewhere: j['elsewhere'] as bool? ?? false,
     delivered: j['delivered'] as bool? ?? false,
-    reflected: j['reflected'] as bool? ?? false,
     target: j['target'] == null
         ? null
         : Duration(milliseconds: j['target'] as int),
@@ -59,14 +60,20 @@ class Slice {
   bool seenInLog;
   bool elsewhere;
 
-  /// The start request may or may not have arrived. Not persisted: anything
-  /// read back from disk is checked against the day log anyway.
-  bool startUncertain = false;
+  /// YPT may not be in the state this slice assumes (unanswered start, restored
+  /// from disk, started elsewhere), so the day log is checked before sending.
+  /// Not persisted: everything read back is checked anyway.
+  bool unverified;
+
+  /// When a request that may have arrived unanswered was made: the day log can
+  /// take a while to show it.
+  DateTime? sentAt;
 
   bool delivered;
 
-  /// The server's day log includes it, so it is not added on top.
-  bool reflected;
+  /// The day log in hand includes it, so it is not added on top. Judged anew
+  /// against every log, so never persisted.
+  bool reflected = false;
 
   /// Server total for the subject at which a delivered slice must be included.
   Duration? target;
@@ -75,6 +82,11 @@ class Slice {
   String get id => '$userId-${start.microsecondsSinceEpoch ~/ 1000}';
   DateTime get end => start.add(studied);
   String get key => subjectKey(subject.title);
+
+  /// Whether YPT's [title] or [id] can mean this slice's subject. A rename
+  /// keeps the id; a session adopted without a name (id 0) can be any.
+  bool isFor(String title, [int? id]) =>
+      subject.id == 0 || id == subject.id || subjectKey(title) == key;
   bool get stuck => !delivered && rejections >= maxRejections;
 
   /// Too short to count. It is still sent if the server is timing it.
@@ -90,7 +102,6 @@ class Slice {
     'seenInLog': seenInLog,
     'elsewhere': elsewhere,
     'delivered': delivered,
-    'reflected': reflected,
     if (target case final t?) 'target': t.inMilliseconds,
     'rejections': rejections,
   };
@@ -99,15 +110,17 @@ class Slice {
 /// Whether [session] in a day log is [slice] rather than one of [others]: two
 /// slices of a subject can start within the tolerance of each other.
 bool records(StudySession session, Slice slice, Iterable<Slice> others) {
-  if (subjectKey(session.subject) != slice.key ||
-      !startsNear(session.start, slice.start)) {
-    return false;
-  }
+  bool couldBe(Slice s) =>
+      s.isFor(session.subject, session.subjectId) &&
+      startsNear(session.start, s.start) &&
+      // Much shorter than the slice, it is some other stretch of study.
+      s.studied - session.duration <= const Duration(minutes: 1);
+  if (!couldBe(slice)) return false;
   final distance = session.start.difference(slice.start).abs();
   return !others.any(
     (o) =>
         o.id != slice.id &&
-        o.key == slice.key &&
+        couldBe(o) &&
         session.start.difference(o.start).abs() < distance,
   );
 }

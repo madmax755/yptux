@@ -141,11 +141,10 @@ void main() {
     }
     expect(h.sync.stuck, 0);
 
+    // The start sends what is queued first: the fifth attempt.
     h.timer.start(art);
     h.elapse(minutes(1));
     h.timer.stop();
-    h.flush();
-    h.sync.syncNow();
     h.flush();
 
     expect(h.sync.stuck, 1);
@@ -182,19 +181,38 @@ void main() {
     expect(h.queueStore.json!['slices'], isEmpty);
   });
 
-  fakeTest('a replay never stops a newer running session', (h) {
+  fakeTest('a lost stop is sent again before the next start', (h) {
     h.boot();
     h.timer.start(maths);
     h.elapse(minutes(1));
     h.api.failures['stopStudy'] = [offlineError];
     h.timer.stop();
     h.flush();
+    h.elapse(seconds(5));
     h.timer.start(art);
     h.flush();
-    h.elapse(seconds(20));
 
-    expect(h.api.named('recordSession'), ['recordSession Maths']);
-    expect(h.api.active!.subject, 'Art');
+    expect(h.api.writes, [
+      'startStudy Maths',
+      'stopStudy Maths',
+      'stopStudy Maths',
+      'startStudy Art',
+    ]);
+    expect(h.serverTotal, minutes(1));
+    expect(h.sync.pending, 0);
+  });
+
+  fakeTest('no start overtakes a stop that cannot be sent', (h) {
+    h.boot();
+    h.timer.start(maths);
+    h.elapse(minutes(1));
+    h.api.failures['stopStudy'] = [offlineError, offlineError];
+    h.timer.stop();
+    h.flush();
+    h.timer.start(art);
+    h.flush();
+
+    expect(h.api.named('startStudy'), ['startStudy Maths']);
     expect(h.timer.phase, TimerPhase.running);
   });
 

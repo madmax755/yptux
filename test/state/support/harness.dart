@@ -49,9 +49,12 @@ class MemorySecrets implements SecretStore {
 /// The app's controllers over fakes. Stores and server outlive [boot], so
 /// booting again is a relaunch.
 class Harness {
-  Harness(this.async, {DateTime? at})
-    : _origin = at ?? DateTime(2026, 3, 10, 12) {
-    api = FakeApi(now);
+  Harness(
+    this.async, {
+    DateTime? at,
+    FakeApi Function(DateTime Function())? server,
+  }) : _origin = at ?? DateTime(2026, 3, 10, 12) {
+    api = (server ?? FakeApi.new)(now);
     secrets.values['token'] = 'token';
   }
 
@@ -138,10 +141,15 @@ class Harness {
 }
 
 /// A test under a fake clock that fails if controllers leave timers behind.
-void fakeTest(String name, void Function(Harness h) body, {DateTime? at}) {
+void fakeTest(
+  String name,
+  void Function(Harness h) body, {
+  DateTime? at,
+  FakeApi Function(DateTime Function())? server,
+}) {
   test(name, () {
     fakeAsync((async) {
-      final h = Harness(async, at: at);
+      final h = Harness(async, at: at, server: server);
       body(h);
       h.shutdown();
       async.flushMicrotasks();

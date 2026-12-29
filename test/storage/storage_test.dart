@@ -41,6 +41,15 @@ void main() {
     expect(await store.read(), isNull);
   });
 
+  test('a file that cannot be read is left in place', () async {
+    final store = FileJsonStore(File('${root.path}/a.json'));
+    await store.write({'a': 1});
+    Process.runSync('chmod', ['000', store.file.path]);
+    await expectLater(store.read(), throwsA(isA<FileSystemException>()));
+    Process.runSync('chmod', ['600', store.file.path]);
+    expect(await store.read(), {'a': 1});
+  });
+
   test('concurrent writes land in call order', () async {
     final store = FileJsonStore(File('${root.path}/a.json'));
     final value = <String, dynamic>{};

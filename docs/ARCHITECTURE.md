@@ -23,7 +23,9 @@ very well: never lose a session, never leak a credential, feel native on Linux.
 2. **Never double count.** `/logs/day` reports the same time in `ss` (totals)
    and `ls` (sessions). Total each separately and take the larger per subject.
    Before replaying a queued slice, check the day log for a session of the same
-   subject starting within 3 minutes of it.
+   subject starting within 3 minutes of it and not much shorter than it. A
+   request that went unanswered is given a minute to show up there before the
+   slice is posted again, and a start never overtakes an unsent stop.
 3. **Never fabricate.** No feature for adding time that was not timed by the app.
 4. **Only an auth rejection signs out.** Offline start keeps the login and shows
    cached data.

@@ -145,10 +145,20 @@ class FakeApi implements YptApi {
     ];
   });
 
+  /// What a start does to the server. Overridden to model other behaviours.
+  void begin(Subject subject) =>
+      active = (subject: subject.title, since: now());
+
+  /// What a stop does to the server.
+  void finish(Subject subject, DateTime start, Duration studied) {
+    addSession(subject, start, studied);
+    active = null;
+    lastStopped = now();
+  }
+
   @override
-  Future<void> startStudy(Subject subject) => _call('startStudy', () {
-    active = (subject: subject.title, since: now());
-  }, subject.title);
+  Future<void> startStudy(Subject subject) =>
+      _call('startStudy', () => begin(subject), subject.title);
 
   @override
   Future<DayLog?> stopStudy({
@@ -156,9 +166,7 @@ class FakeApi implements YptApi {
     required DateTime start,
     required Duration studied,
   }) => _call('stopStudy', () {
-    addSession(subject, start, studied);
-    active = null;
-    lastStopped = now();
+    finish(subject, start, studied);
     return null;
   }, subject.title);
 
@@ -169,9 +177,12 @@ class FakeApi implements YptApi {
     required Duration studied,
   }) => _call(
     'recordSession',
-    () => addSession(subject, start, studied),
+    () => record(subject, start, studied),
     subject.title,
   );
+
+  void record(Subject subject, DateTime start, Duration studied) =>
+      addSession(subject, start, studied);
 
   @override
   Future<Subject> createSubject(String title, int color) => _call(
