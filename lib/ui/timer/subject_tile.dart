@@ -45,7 +45,7 @@ class SubjectTile extends StatelessWidget {
       decoration: BoxDecoration(
         color: current ? p.raised : null,
         border: Border.all(color: current ? p.hairline : Colors.transparent),
-        borderRadius: radius,
+        borderRadius: context.palette.radius,
       ),
       child: Row(
         children: [

@@ -186,7 +186,28 @@ abstract class PlannerController extends ChangeNotifier {
   Future<void> removeTodo(Todo todo);
 }
 
+/// [system] takes the desktop's own colours where it publishes them.
 enum ThemeChoice { system, light, dark }
+
+/// Colours (ARGB) of a desktop with a system-wide theme.
+@immutable
+class DesktopTheme {
+  const DesktopTheme({
+    required this.light,
+    required this.background,
+    required this.foreground,
+    required this.accent,
+    this.danger,
+    this.cornerRadius = 0,
+  });
+
+  final bool light;
+  final int background;
+  final int foreground;
+  final int accent;
+  final int? danger;
+  final double cornerRadius;
+}
 
 @immutable
 class Settings {

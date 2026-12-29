@@ -7,6 +7,7 @@ import 'package:flutter/widgets.dart' show Offset, Rect, Size;
 import 'package:window_manager/window_manager.dart';
 
 import '../state/controllers.dart';
+import 'hyprland.dart';
 import '../storage/json_store.dart';
 
 /// Wayland compositors ignore some requests (position, always on top); every
@@ -32,6 +33,7 @@ class WindowControllerImpl extends WindowController with WindowListener {
   bool _mini = false;
   bool _quitting = false;
   Rect? _restore;
+  final _hyprland = Hyprland.detect();
   Timer? _saveTimer;
 
   @override
@@ -51,6 +53,8 @@ class WindowControllerImpl extends WindowController with WindowListener {
         title: 'yptux',
       ),
     );
+    // A tiling desktop has no use for a title bar.
+    if (_hyprland != null) await windowManager.setAsFrameless();
     await windowManager.setPreventClose(true);
     windowManager.addListener(this);
   }
@@ -70,14 +74,18 @@ class WindowControllerImpl extends WindowController with WindowListener {
       await windowManager.setSize(miniSize);
       await windowManager.setAsFrameless();
       await windowManager.setAlwaysOnTop(true);
+      await _hyprland?.popOut(miniSize);
     } else {
       await windowManager.setAlwaysOnTop(false);
-      await windowManager.setTitleBarStyle(TitleBarStyle.normal);
+      if (_hyprland == null) {
+        await windowManager.setTitleBarStyle(TitleBarStyle.normal);
+      }
       await windowManager.setMaximumSize(_unlimited);
       await windowManager.setMinimumSize(minimumSize);
       final Offset? position = _restore?.topLeft;
       await windowManager.setSize(_restore?.size ?? defaultSize);
       if (position != null) await windowManager.setPosition(position);
+      await _hyprland?.popIn();
       _mini = false;
     }
     notifyListeners();

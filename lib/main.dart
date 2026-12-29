@@ -8,6 +8,7 @@ import 'package:provider/provider.dart';
 import 'data/http_ypt_api.dart';
 import 'platform/control_service.dart';
 import 'platform/notifier.dart';
+import 'platform/omarchy_theme.dart';
 import 'platform/platform_services.dart';
 import 'platform/secret_store.dart';
 import 'platform/session_monitor.dart';
@@ -60,6 +61,8 @@ Future<void> main() async {
   if (!first) exit(0);
 
   await window.init();
+  final desktopTheme = OmarchyTheme.fromEnvironment();
+  await desktopTheme.start();
   final settings = SettingsControllerImpl(
     store: store(paths.config, 'settings.json'),
   );
@@ -130,6 +133,7 @@ Future<void> main() async {
           SecretBackend.file => 'Private file, readable only by you',
         },
         onQuit: app.quit,
+        desktopTheme: desktopTheme,
       ),
     ),
   );

@@ -29,7 +29,8 @@ Needs glibc 2.34 or newer (Debian 12, Ubuntu 22.04, Fedora 35, or later) and
 GTK 3. Build the packages (below), then:
 
 ```sh
-sudo apt install ./dist/yptux_0.1.0_amd64.deb      # Debian, Ubuntu
+sudo apt install ./dist/yptux_0.1.0_amd64.deb                  # Debian, Ubuntu
+sudo pacman -U dist/yptux-0.1.0-1-x86_64.pkg.tar.xz            # Arch, Omarchy
 # or, on any distribution, into ~/.local:
 tar xf dist/yptux-0.1.0-linux-x64.tar.gz && ./yptux-0.1.0-linux-x64/install.sh
 ```
@@ -67,6 +68,15 @@ global shortcut in your desktop's settings; this works on Wayland too. For Wayba
   "exec": "yptuxctl status --waybar", "return-type": "json",
   "interval": 5, "on-click": "yptuxctl toggle"
 }
+```
+
+On Omarchy yptux follows the desktop theme live, colours and corners (Settings >
+Theme > System). On Hyprland the mini player floats itself, pinned in the top
+right corner. To bind keys on Omarchy, add to `~/.config/hypr/bindings.lua`:
+
+```lua
+o.bind("SUPER + F9", "Study timer: start or pause", "yptuxctl toggle")
+o.bind("SUPER + F10", "Study timer: mini player", "yptuxctl mini")
 ```
 
 ## Development

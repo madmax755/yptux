@@ -1,3 +1,5 @@
+import 'dart:math';
+
 import 'package:material_ui/material_ui.dart';
 
 import 'palette.dart';
@@ -6,14 +8,15 @@ const fontFamily = 'Inter';
 const displayFamily = 'InterDisplay';
 const tabular = [FontFeature.tabularFigures()];
 
-const radius = BorderRadius.all(Radius.circular(6));
-const _shape = RoundedRectangleBorder(borderRadius: radius);
-
-ThemeData buildTheme(Brightness brightness) {
-  final p = brightness == Brightness.light ? Palette.light : Palette.dark;
+ThemeData buildTheme(Brightness brightness, [Palette? palette]) {
+  final p =
+      palette ??
+      (brightness == Brightness.light ? Palette.light : Palette.dark);
+  final radius = p.radius;
+  final shape = RoundedRectangleBorder(borderRadius: radius);
   final scheme =
       ColorScheme.fromSeed(
-        seedColor: Palette.coral,
+        seedColor: p.accent,
         brightness: brightness,
       ).copyWith(
         primary: p.accentText,
@@ -86,7 +89,7 @@ ThemeData buildTheme(Brightness brightness) {
           (s) => s.contains(WidgetState.disabled) ? p.muted : foreground,
         ),
         side: focusSide(border),
-        shape: const WidgetStatePropertyAll(_shape),
+        shape: WidgetStatePropertyAll(shape),
         minimumSize: const WidgetStatePropertyAll(Size(64, 36)),
         padding: const WidgetStatePropertyAll(
           EdgeInsets.symmetric(horizontal: 16),
@@ -121,7 +124,7 @@ ThemeData buildTheme(Brightness brightness) {
           (s) => s.contains(WidgetState.disabled) ? p.hairline : p.muted,
         ),
         side: focusSide(),
-        shape: const WidgetStatePropertyAll(_shape),
+        shape: WidgetStatePropertyAll(shape),
         minimumSize: const WidgetStatePropertyAll(Size(32, 32)),
         padding: const WidgetStatePropertyAll(EdgeInsets.all(6)),
         iconSize: const WidgetStatePropertyAll(18),
@@ -137,7 +140,7 @@ ThemeData buildTheme(Brightness brightness) {
           (s) => s.contains(WidgetState.selected) ? p.ink : p.muted,
         ),
         side: focusSide(p.hairline),
-        shape: const WidgetStatePropertyAll(_shape),
+        shape: WidgetStatePropertyAll(shape),
         textStyle: WidgetStatePropertyAll(textTheme.labelMedium),
         padding: const WidgetStatePropertyAll(
           EdgeInsets.symmetric(horizontal: 12),
@@ -147,7 +150,7 @@ ThemeData buildTheme(Brightness brightness) {
     ),
     switchTheme: SwitchThemeData(
       thumbColor: WidgetStateProperty.resolveWith(
-        (s) => s.contains(WidgetState.selected) ? Colors.white : p.muted,
+        (s) => s.contains(WidgetState.selected) ? p.onAccent : p.muted,
       ),
       trackColor: WidgetStateProperty.resolveWith(
         (s) => s.contains(WidgetState.selected) ? p.accent : p.faint,
@@ -163,8 +166,8 @@ ThemeData buildTheme(Brightness brightness) {
       ),
       checkColor: WidgetStatePropertyAll(p.onAccent),
       side: BorderSide(color: p.muted, width: 1.5),
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.all(Radius.circular(4)),
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(min(4, p.cornerRadius)),
       ),
     ),
     inputDecorationTheme: InputDecorationThemeData(
@@ -191,7 +194,7 @@ ThemeData buildTheme(Brightness brightness) {
       backgroundColor: p.raised,
       elevation: 0,
       shape: RoundedRectangleBorder(
-        borderRadius: const BorderRadius.all(Radius.circular(10)),
+        borderRadius: BorderRadius.circular(p.cornerRadius * 5 / 3),
         side: BorderSide(color: p.hairline),
       ),
       titleTextStyle: textTheme.titleLarge,
@@ -216,7 +219,7 @@ ThemeData buildTheme(Brightness brightness) {
       contentTextStyle: textTheme.bodyMedium!.copyWith(color: p.canvas),
       behavior: SnackBarBehavior.floating,
       elevation: 0,
-      shape: _shape,
+      shape: shape,
       width: 420,
     ),
     progressIndicatorTheme: ProgressIndicatorThemeData(

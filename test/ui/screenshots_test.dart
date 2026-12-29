@@ -4,6 +4,7 @@ import 'dart:ui' as ui;
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter/rendering.dart';
+import 'package:yptux/platform/omarchy_theme.dart';
 import 'package:yptux/state/controllers.dart';
 
 import 'support/demo.dart';
@@ -49,6 +50,27 @@ void main() {
   setUpAll(() async {
     if (enabled) await _loadFonts();
   });
+
+  // YPTUX_THEMES: a directory of Omarchy themes to photograph as well.
+  final themes = Platform.environment['YPTUX_THEMES'];
+  if (enabled && themes != null) {
+    for (final directory in Directory(themes).listSync()) {
+      final name = directory.uri.pathSegments.lastWhere((s) => s.isNotEmpty);
+      final colours = File('${directory.path}/colors.toml');
+      if (!colours.existsSync()) continue;
+      testWidgets('timer in $name', (tester) async {
+        debugDisableShadows = false;
+        final h = Harness()
+          ..desktopTheme.value = parseOmarchyTheme(colours.readAsStringSync());
+        await h.settings.update(
+          h.settings.value.copyWith(theme: ThemeChoice.system),
+        );
+        await h.pump(tester, size: const Size(1080, 720));
+        await _save(tester, 'omarchy-$name');
+        debugDisableShadows = true;
+      });
+    }
+  }
 
   for (final theme in [ThemeChoice.light, ThemeChoice.dark]) {
     final mode = theme.name;

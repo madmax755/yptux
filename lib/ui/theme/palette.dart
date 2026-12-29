@@ -1,4 +1,8 @@
+import 'dart:math';
+
 import 'package:material_ui/material_ui.dart';
+
+import '../../state/controllers.dart';
 
 /// Colour tokens that Material's [ColorScheme] has no good slot for.
 @immutable
@@ -15,7 +19,51 @@ class Palette extends ThemeExtension<Palette> {
     required this.accentText,
     required this.onAccent,
     required this.danger,
+    this.cornerRadius = 6,
   });
+
+  /// Derives every token from the few colours a desktop theme defines, keeping
+  /// text readable whatever the theme.
+  factory Palette.fromDesktop(DesktopTheme theme) {
+    final canvas = Color(theme.background);
+    final accent = Color(theme.accent);
+    final ink = _readable(Color(theme.foreground), canvas, 7);
+    Color toward(double amount) => Color.lerp(canvas, ink, amount)!;
+    final raised = toward(0.07);
+    // Text also sits on the raised surfaces, the harder case.
+    return Palette(
+      canvas: canvas,
+      surface: toward(0.035),
+      raised: raised,
+      hairline: toward(0.16),
+      ink: ink,
+      muted: _readable(toward(0.6), raised, 4.5),
+      faint: toward(0.11),
+      accent: accent,
+      accentText: _readable(accent, raised, 4.5),
+      onAccent: accent.computeLuminance() > 0.179 ? Colors.black : Colors.white,
+      danger: _readable(
+        Color(theme.danger ?? (theme.light ? light : dark).danger.toARGB32()),
+        raised,
+        4.5,
+      ),
+      cornerRadius: theme.cornerRadius,
+    );
+  }
+
+  /// [color], moved toward black or white until it has [ratio] on [background].
+  static Color _readable(Color color, Color background, double ratio) {
+    final back = background.computeLuminance();
+    final end = back > 0.179 ? Colors.black : Colors.white;
+    for (var step = 0; step <= 20; step++) {
+      final candidate = Color.lerp(color, end, step / 20)!;
+      final front = candidate.computeLuminance();
+      if ((max(front, back) + 0.05) / (min(front, back) + 0.05) >= ratio) {
+        return candidate;
+      }
+    }
+    return end;
+  }
 
   static const coral = Color(0xFFF0563A);
 
@@ -67,6 +115,11 @@ class Palette extends ThemeExtension<Palette> {
   final Color accentText;
   final Color onAccent;
   final Color danger;
+
+  /// Of panels, buttons and dialogs.
+  final double cornerRadius;
+
+  BorderRadius get radius => BorderRadius.circular(cornerRadius);
 
   @override
   Palette copyWith() => this;

@@ -6,6 +6,7 @@ import 'package:provider/provider.dart';
 import '../state/controllers.dart';
 import 'clock.dart';
 import 'home.dart';
+import 'theme/palette.dart';
 import 'theme/theme.dart';
 
 /// The application widget. Expects these providers above it, each typed by the
@@ -17,6 +18,7 @@ class YptuxApp extends StatefulWidget {
     super.key,
     required this.secretBackendLabel,
     this.onQuit,
+    this.desktopTheme,
     this.clock = DateTime.now,
   });
 
@@ -26,6 +28,9 @@ class YptuxApp extends StatefulWidget {
   /// Ctrl+Q. Falls back to asking the platform to close the app.
   final VoidCallback? onQuit;
   final Clock clock;
+
+  /// Used for [ThemeChoice.system] while it has a value.
+  final ValueListenable<DesktopTheme?>? desktopTheme;
 
   @override
   State<YptuxApp> createState() => _YptuxAppState();
@@ -49,9 +54,24 @@ class _YptuxAppState extends State<YptuxApp> {
 
   @override
   Widget build(BuildContext context) {
+    final desktop = widget.desktopTheme;
+    if (desktop == null) return _app(context, null);
+    return ValueListenableBuilder(
+      valueListenable: desktop,
+      builder: (context, theme, _) => _app(context, theme),
+    );
+  }
+
+  Widget _app(BuildContext context, DesktopTheme? desktop) {
     final theme = context.select<SettingsController, ThemeChoice>(
       (s) => s.value.theme,
     );
+    final themed = theme == ThemeChoice.system && desktop != null
+        ? buildTheme(
+            desktop.light ? Brightness.light : Brightness.dark,
+            Palette.fromDesktop(desktop),
+          )
+        : null;
     final reduceMotion = View.of(context)
         .platformDispatcher
         .accessibilityFeatures
@@ -61,8 +81,8 @@ class _YptuxAppState extends State<YptuxApp> {
       child: MaterialApp(
         title: 'yptux',
         debugShowCheckedModeBanner: false,
-        theme: buildTheme(Brightness.light),
-        darkTheme: buildTheme(Brightness.dark),
+        theme: themed ?? buildTheme(Brightness.light),
+        darkTheme: themed ?? buildTheme(Brightness.dark),
         themeMode: switch (theme) {
           ThemeChoice.system => ThemeMode.system,
           ThemeChoice.light => ThemeMode.light,

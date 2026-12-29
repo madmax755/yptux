@@ -25,7 +25,7 @@ class RankRow extends StatelessWidget {
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
       decoration: BoxDecoration(
         color: highlight ? context.palette.faint : null,
-        borderRadius: radius,
+        borderRadius: context.palette.radius,
       ),
       child: Row(
         children: [

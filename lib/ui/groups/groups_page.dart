@@ -121,7 +121,7 @@ class _GroupList extends StatelessWidget {
         padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
         decoration: BoxDecoration(
           color: active ? context.palette.faint : null,
-          borderRadius: const BorderRadius.all(Radius.circular(6)),
+          borderRadius: context.palette.radius,
         ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,

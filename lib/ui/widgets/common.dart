@@ -1,7 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../theme/palette.dart';
-import '../theme/theme.dart';
 
 /// Small coloured square carrying a subject's colour.
 class SubjectDot extends StatelessWidget {
@@ -85,7 +84,7 @@ class Panel extends StatelessWidget {
   Widget build(BuildContext context) => DecoratedBox(
     decoration: BoxDecoration(
       border: Border.all(color: context.palette.hairline),
-      borderRadius: radius,
+      borderRadius: context.palette.radius,
     ),
     child: Padding(padding: padding, child: child),
   );
@@ -224,7 +223,7 @@ class Pressable extends StatefulWidget {
     required this.child,
     this.label,
     this.selected = false,
-    this.borderRadius = radius,
+    this.borderRadius,
   });
 
   final VoidCallback? onPressed;
@@ -233,7 +232,9 @@ class Pressable extends StatefulWidget {
   /// Replaces the child's own semantics when given.
   final String? label;
   final bool selected;
-  final BorderRadius borderRadius;
+
+  /// Defaults to the theme's corners.
+  final BorderRadius? borderRadius;
 
   @override
   State<Pressable> createState() => _PressableState();
@@ -255,13 +256,13 @@ class _PressableState extends State<Pressable> {
       child: DecoratedBox(
         position: DecorationPosition.foreground,
         decoration: BoxDecoration(
-          borderRadius: widget.borderRadius,
+          borderRadius: widget.borderRadius ?? context.palette.radius,
           border: _focused
               ? Border.all(color: context.palette.ink, width: 2)
               : null,
         ),
         child: InkWell(
-          borderRadius: widget.borderRadius,
+          borderRadius: widget.borderRadius ?? context.palette.radius,
           onTap: widget.onPressed,
           onFocusChange: (value) => setState(
             () => _focused =

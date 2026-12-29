@@ -122,5 +122,26 @@ Description: Unofficial YPT (Yeolpumta) study timer
 CONTROL
 chmod -R u=rwX,go=rX "$deb"
 dpkg-deb --root-owner-group --build "$deb" "dist/yptux_${version}_amd64.deb" >/dev/null
-rm -rf "$deb" "$tar_root"
+
+# Arch: same files, with the metadata pacman reads from the head of the archive.
+cat >dist/.PKGINFO <<PKGINFO
+pkgname = yptux
+pkgver = $version-1
+pkgdesc = Unofficial YPT (Yeolpumta) study timer
+builddate = $(date +%s)
+packager = yptux contributors
+size = $(du -sb "$deb/usr" | cut -f1)
+arch = x86_64
+license = GPL-3.0-only
+depend = gtk3
+depend = libepoxy
+depend = fontconfig
+depend = wayland
+depend = gcc-libs
+depend = glibc>=$glibc
+optdepend = noto-fonts-cjk: Korean, Chinese and Japanese text
+PKGINFO
+tar --owner=0 --group=0 -cJf "dist/yptux-$version-1-x86_64.pkg.tar.xz" \
+    -C "$PWD/dist" .PKGINFO -C "$PWD/$deb" usr
+rm -rf "$deb" "$tar_root" dist/.PKGINFO
 ls -l dist

@@ -23,6 +23,8 @@ class Harness {
   final window = FakeWindow();
   int quits = 0;
 
+  final desktopTheme = ValueNotifier<DesktopTheme?>(null);
+
   Widget get app => MultiProvider(
     providers: [
       ChangeNotifierProvider<AuthController>.value(value: auth),
@@ -38,6 +40,7 @@ class Harness {
       secretBackendLabel: 'Secret Service (GNOME Keyring)',
       onQuit: () => quits++,
       clock: () => demoNow,
+      desktopTheme: desktopTheme,
     ),
   );
 

@@ -100,7 +100,7 @@ class _RailItem extends StatelessWidget {
             padding: const EdgeInsets.symmetric(vertical: 8),
             decoration: BoxDecoration(
               color: selected ? p.faint : null,
-              borderRadius: const BorderRadius.all(Radius.circular(6)),
+              borderRadius: context.palette.radius,
             ),
             child: Column(
               children: [

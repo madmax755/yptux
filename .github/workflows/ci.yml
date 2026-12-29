@@ -41,6 +41,7 @@ jobs:
           path: |
             dist/*.tar.gz
             dist/*.deb
+            dist/*.pkg.tar.xz
           if-no-files-found: error
 
   release:
