@@ -27,7 +27,11 @@ abstract interface class SessionMonitor {
 enum RemoteCommand { toggle, stop, show, mini }
 
 class TrayState {
-  const TrayState({required this.title, required this.running, required this.paused});
+  const TrayState({
+    required this.title,
+    required this.running,
+    required this.paused,
+  });
 
   /// Tooltip/menu header, e.g. "Maths 01:12".
   final String title;

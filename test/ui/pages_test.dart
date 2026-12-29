@@ -176,11 +176,20 @@ void main() {
     testWidgets('discarding stuck sessions needs a confirmation', (
       tester,
     ) async {
-      final h = await _open(tester, settings, setup: (h) => h.sync.stuck = 2);
+      final h = await _open(
+        tester,
+        settings,
+        setup: (h) {
+          h.sync
+            ..stuck = 2
+            ..stuckTotal = const Duration(minutes: 84);
+        },
+      );
 
       await tester.tap(find.text('Discard'));
       await tester.pumpAndSettle();
       expect(find.text('Discard 2 sessions?'), findsOneWidget);
+      expect(find.textContaining('1h 24m of study time'), findsOneWidget);
       await tester.tap(find.text('Cancel'));
       await tester.pumpAndSettle();
       expect(h.sync.calls, isEmpty);

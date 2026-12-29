@@ -308,7 +308,7 @@ void main() {
 
     for (final (name, response, kind) in [
       ('401', http.Response('', 401), YptErrorKind.auth),
-      ('403', http.Response('', 403), YptErrorKind.auth),
+      ('403', http.Response('', 403), YptErrorKind.protocol),
       ('redirect', http.Response('', 302), YptErrorKind.network),
       ('429', http.Response('', 429), YptErrorKind.network),
       ('404', http.Response('', 404), YptErrorKind.protocol),

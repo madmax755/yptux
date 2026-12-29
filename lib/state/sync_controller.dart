@@ -65,6 +65,10 @@ class SyncControllerImpl extends SyncController {
   @override
   int get stuck => _queued.where((s) => s.stuck).length;
   @override
+  Duration get stuckTotal => _queued
+      .where((s) => s.stuck)
+      .fold(Duration.zero, (sum, s) => sum + s.studied);
+  @override
   bool get syncing => _active > 0;
 
   /// Unchanged and [syncing] false means no request overlapped.

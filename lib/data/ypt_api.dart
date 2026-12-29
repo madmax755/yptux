@@ -79,7 +79,10 @@ abstract interface class YptApi {
     required int countryId,
   });
 
-  Future<int?> myCategoryRank({required int categoryId, required int countryId});
+  Future<int?> myCategoryRank({
+    required int categoryId,
+    required int countryId,
+  });
   Future<List<RankEntry>> categoryRanking({
     required int categoryId,
     required int countryId,

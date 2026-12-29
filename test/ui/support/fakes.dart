@@ -202,6 +202,8 @@ class FakeSync extends SyncController {
   @override
   int stuck = 0;
   @override
+  Duration stuckTotal = Duration.zero;
+  @override
   bool syncing = false;
 
   final calls = <String>[];

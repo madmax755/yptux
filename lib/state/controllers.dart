@@ -111,6 +111,9 @@ abstract class SyncController extends ChangeNotifier {
 
   /// Sessions YPT has repeatedly refused; they need the user's decision.
   int get stuck;
+
+  /// Study time held by the [stuck] sessions.
+  Duration get stuckTotal;
   bool get syncing;
   Future<void> syncNow();
   Future<void> discardStuck();

@@ -256,6 +256,29 @@ void main() {
       expect(h.api.sessions, hasLength(2));
     });
 
+    fakeTest('ends a session abandoned long ago when last seen', (h) {
+      h.boot();
+      h.timer.start(maths);
+      h.elapse(minutes(10));
+      h.shutdown();
+      h.elapse(const Duration(hours: 9));
+
+      h.boot();
+      h.flush();
+
+      expect(h.timer.phase, TimerPhase.paused);
+      expect(h.timer.elapsed, minutes(10));
+      expect(h.timer.notice, contains('closed while the timer was running'));
+      expect(h.serverTotal, minutes(10));
+      h.elapse(minutes(5));
+      expect(
+        h.timer.phase,
+        TimerPhase.paused,
+        reason: 'must not be re-adopted',
+      );
+      expect(h.api.sessions, hasLength(1));
+    });
+
     fakeTest('restores a paused session and its pause', (h) {
       h.boot();
       h.timer.start(maths);

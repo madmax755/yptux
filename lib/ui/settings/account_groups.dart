@@ -5,6 +5,7 @@ import 'package:provider/provider.dart';
 
 import '../../state/controllers.dart';
 import '../shell/status_strip.dart';
+import '../theme/format.dart';
 import '../theme/palette.dart';
 import '../widgets/common.dart';
 import 'google_dialog.dart';
@@ -61,13 +62,14 @@ class AccountGroups extends StatelessWidget {
 class _SyncGroup extends StatelessWidget {
   const _SyncGroup();
 
-  Future<void> _discard(BuildContext context, int stuck) async {
+  Future<void> _discard(BuildContext context) async {
     final sync = context.read<SyncController>();
+    final lost = formatShort(sync.stuckTotal);
     final ok = await confirm(
       context,
-      title: 'Discard ${StatusStrip.sessions(stuck)}?',
+      title: 'Discard ${StatusStrip.sessions(sync.stuck)}?',
       message:
-          'YPT has refused this study time and never recorded it. '
+          'YPT has refused this $lost of study time and never recorded it. '
           'Discarding deletes the only copy, and it cannot be recovered.',
       action: 'Discard',
     );
@@ -97,7 +99,7 @@ class _SyncGroup extends StatelessWidget {
             '${StatusStrip.sessions(sync.stuck)} stuck',
             detail: 'YPT keeps refusing these. Try syncing again first.',
             control: OutlinedButton(
-              onPressed: () => unawaited(_discard(context, sync.stuck)),
+              onPressed: () => unawaited(_discard(context)),
               child: Text(
                 'Discard',
                 style: TextStyle(color: context.palette.danger),

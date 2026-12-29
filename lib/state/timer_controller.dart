@@ -48,6 +48,10 @@ class TimerControllerImpl extends TimerController {
   static const pollInterval = Duration(seconds: 60);
   static const _sleepBudget = Duration(seconds: 3);
 
+  /// Away for longer than this (crash, power loss), nobody can say the study
+  /// went on, so the slice ends when the app was last known to be running.
+  static const _abandonedSession = Duration(hours: 1);
+
   /// A break noticed this late ended while nobody was there.
   static const _abandonedBreak = Duration(minutes: 1);
 
@@ -438,7 +442,10 @@ class TimerControllerImpl extends TimerController {
           'accumulated': session.accumulated.inMilliseconds,
           if (session.pausedSince case final at?)
             'pausedSince': encodeInstant(at),
-          if (session.live case final live?) 'live': live.toJson(),
+          if (session.live case final live?) ...{
+            'live': live.toJson(),
+            'seenAt': encodeInstant(_now()),
+          },
         },
     };
     return _writes = _writes.then(
@@ -459,7 +466,7 @@ class TimerControllerImpl extends TimerController {
     }
   }
 
-  /// True when what was found belongs to another account and must be replaced.
+  /// True when what was found no longer applies and must be written again.
   Future<bool> _restore(int userId) async {
     try {
       await sync.load();
@@ -492,10 +499,15 @@ class TimerControllerImpl extends TimerController {
       live = null;
     }
 
+    final seenAt = decodeInstant(saved['seenAt']);
+    final lastSeen =
+        live != null && seenAt != null && seenAt.isAfter(live.start)
+        ? seenAt
+        : live?.start;
     if (saved['userId'] != userId) {
       // Another account's running timer: keep its time in the queue.
       if (live != null) {
-        live.studied = _since(live.start);
+        live.studied = lastSeen!.difference(live.start);
         try {
           await sync.submit(live).saved;
         } catch (_) {
@@ -511,6 +523,13 @@ class TimerControllerImpl extends TimerController {
           )
           ..live = live
           ..pausedSince = pausedSince;
+    if (live != null && _now().difference(lastSeen!) > _abandonedSession) {
+      _notice =
+          'yptux was closed while the timer was running. '
+          'It was paused at the last time it was seen open.';
+      _endSlice(lastSeen).sent.ignore();
+      return true;
+    }
     if (live != null) _runPomodoro();
     return false;
   }
@@ -534,13 +553,16 @@ class TimerControllerImpl extends TimerController {
 
   Future<void> _activate(int userId) async {
     _loading = true;
-    final foreign = await _restore(userId);
+    final outdated = await _restore(userId);
     if (_disposed || userId != _userId) return;
     _ready = true;
-    if (foreign) await _persist();
+    if (outdated) await _persist();
     final cached = auth.account?.today;
     if (cached != null) _applyLog(cached);
-    _poll = Timer.periodic(pollInterval, (_) => _fetch());
+    _poll = Timer.periodic(pollInterval, (_) {
+      if (_session?.live != null) _persist();
+      _fetch();
+    });
     _updateTick();
     notifyListeners();
     // Not awaited: clicks must not wait for the network.

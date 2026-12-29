@@ -485,7 +485,9 @@ class HttpYptApi implements YptApi {
 
   Json _decode(http.Response response, Map<String, String> rejections) {
     final status = response.statusCode;
-    if (status == 401 || status == 403) throw _signedOut(null);
+    // Not 403: firewalls and captive portals answer that, and it must not cost
+    // the user their login. YPT itself reports a bad token as code 108.
+    if (status == 401) throw _signedOut(null);
     if (status >= 500 ||
         (status >= 300 && status < 400) ||
         status == 408 ||
