@@ -391,6 +391,13 @@ class TimerControllerImpl extends TimerController {
     }
   }
 
+  /// [toggle] for someone who found no timer running: one that a relaunch has
+  /// just brought back is left alone.
+  Future<void> run() async {
+    if (!_ready) await _activation;
+    if (phase != TimerPhase.running) await toggle();
+  }
+
   Future<void> _startSlice(_Session session) {
     final slice = Slice(
       userId: _userId!,

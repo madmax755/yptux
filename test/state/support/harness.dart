@@ -81,7 +81,7 @@ class Harness {
 
   DateTime now() => _origin.add(async.elapsed).add(skew);
 
-  void boot() {
+  void boot({bool settle = true}) {
     shutdown();
     auth = AuthControllerImpl(
       api: api,
@@ -110,7 +110,7 @@ class Harness {
     );
     _booted = true;
     auth.restore();
-    async.flushMicrotasks();
+    if (settle) async.flushMicrotasks();
   }
 
   /// Drops the process: nothing is flushed or stopped.

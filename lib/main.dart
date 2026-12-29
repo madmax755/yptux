@@ -12,6 +12,7 @@ import 'platform/omarchy_theme.dart';
 import 'platform/platform_services.dart';
 import 'platform/secret_store.dart';
 import 'platform/session_monitor.dart';
+import 'platform/status_file.dart';
 import 'platform/tray.dart';
 import 'platform/window_controller.dart';
 import 'state/auth_controller.dart';
@@ -50,12 +51,15 @@ Future<void> main() async {
     onCommand: (command) async {
       final app = await ready.future;
       await switch (command) {
-        RemoteCommand.toggle => app.timer.toggle(),
+        RemoteCommand.toggle => app.startOr(app.timer.toggle),
+        RemoteCommand.run => app.startOr(app.timer.run),
         RemoteCommand.stop => app.timer.stop(),
         RemoteCommand.show => window.show(),
         RemoteCommand.mini => app.toggleMini(),
+        RemoteCommand.lock => app.timer.handleLock(),
       };
     },
+    onStart: (id) async => (await ready.future).startSubject(id),
     status: () => running == null ? {} : controlStatus(running.timer),
   );
   if (!first) exit(0);
@@ -94,6 +98,8 @@ Future<void> main() async {
   );
 
   final app = _App(
+    auth: auth,
+    sync: sync,
     timer: timer,
     settings: settings,
     window: window,
@@ -112,8 +118,12 @@ Future<void> main() async {
         ChangeNotifierProvider<SettingsController>.value(value: settings),
         ChangeNotifierProvider<WindowController>.value(value: window),
         ChangeNotifierProvider<StatsController>(
-          create: (_) =>
-              StatsControllerImpl(auth: auth, api: api, settings: settings),
+          create: (_) => StatsControllerImpl(
+            auth: auth,
+            api: api,
+            timer: timer,
+            settings: settings,
+          ),
         ),
         ChangeNotifierProvider<GroupsController>(
           create: (_) => GroupsControllerImpl(
@@ -143,23 +153,41 @@ Future<void> main() async {
 /// Connects the timer to the desktop: tray, notifications, sleep, closing.
 class _App {
   _App({
+    required this.auth,
+    required this.sync,
     required this.timer,
     required this.settings,
     required this.window,
     required this.tray,
   });
 
+  final AuthControllerImpl auth;
+  final SyncControllerImpl sync;
   final TimerControllerImpl timer;
   final SettingsControllerImpl settings;
   final WindowControllerImpl window;
   final StatusNotifierTray tray;
   final _notifier = DesktopNotifier();
+  late final _status = StatusFile.fromEnvironment(
+    () => desktopStatus(
+      auth: auth,
+      timer: timer,
+      sync: sync,
+      settings: settings,
+      now: DateTime.now(),
+    ),
+  );
   bool _quitting = false;
 
   Future<void> start() async {
     timer
       ..onPomodoroPhase = _announce
       ..addListener(_updateTray);
+    if (_status case final status?) {
+      for (final source in [auth, sync, timer, settings]) {
+        source.addListener(status.changed);
+      }
+    }
     window.onCloseRequested = () {
       final toTray = settings.value.closeToTray && window.trayAvailable;
       unawaited(toTray ? window.hide() : quit());
@@ -183,6 +211,30 @@ class _App {
     ProcessSignal.sigterm.watch().listen((_) => quit());
   }
 
+  /// Runs a remote start once a saved login is back. With no login or nothing
+  /// to start yet, the window is where the user can go on.
+  Future<void> startOr(Future<void> Function() action) async {
+    final restored = Completer<void>();
+    void check() {
+      if (auth.phase != AuthPhase.restoring && !restored.isCompleted) {
+        restored.complete();
+      }
+    }
+
+    auth.addListener(check);
+    check();
+    await restored.future;
+    auth.removeListener(check);
+    if (auth.phase == AuthPhase.signedIn) await action();
+    if (timer.phase == TimerPhase.idle) await window.show();
+  }
+
+  /// Starts or switches to a subject; the running one keeps running.
+  Future<void> startSubject(int id) => startOr(() async {
+    final subject = timer.subjects.where((s) => s.id == id).firstOrNull;
+    if (subject != null) await timer.start(subject);
+  });
+
   Future<void> toggleMini() async {
     await window.setMini(!window.mini);
     await window.show();
@@ -195,6 +247,7 @@ class _App {
     // Gone at once, even if telling YPT takes a moment.
     await window.hide();
     await timer.stop().timeout(_quitBudget, onTimeout: () {});
+    _status?.close();
     await window.quit();
   }
 

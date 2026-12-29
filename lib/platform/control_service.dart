@@ -60,12 +60,15 @@ class DbusControlService implements ControlService {
   @override
   Future<bool> start({
     required Future<void> Function(RemoteCommand command) onCommand,
+    required Future<void> Function(int subjectId) onStart,
     required Map<String, Object> Function() status,
   }) async {
     const timeout = Duration(seconds: 5);
     try {
       // Exported first: a second launch may call as soon as the name is ours.
-      await _bus.registerObject(_Control(onCommand, status)).timeout(timeout);
+      await _bus
+          .registerObject(_Control(onCommand, onStart, status))
+          .timeout(timeout);
       final reply = await _bus
           .requestName(controlName, flags: {DBusRequestNameFlag.doNotQueue})
           .timeout(timeout);
@@ -94,16 +97,19 @@ class DbusControlService implements ControlService {
 }
 
 class _Control extends DBusObject {
-  _Control(this.onCommand, this.status) : super(controlPath);
+  _Control(this.onCommand, this.onStart, this.status) : super(controlPath);
 
   final Future<void> Function(RemoteCommand) onCommand;
+  final Future<void> Function(int) onStart;
   final Map<String, Object> Function() status;
 
   static const _commands = {
     'Toggle': RemoteCommand.toggle,
+    'Run': RemoteCommand.run,
     'Stop': RemoteCommand.stop,
     'Show': RemoteCommand.show,
     'Mini': RemoteCommand.mini,
+    'Lock': RemoteCommand.lock,
   };
 
   @override
@@ -116,6 +122,16 @@ class _Control extends DBusObject {
         controlInterface,
         methods: [
           for (final name in _commands.keys) DBusIntrospectMethod(name),
+          DBusIntrospectMethod(
+            'Start',
+            args: [
+              DBusIntrospectArgument(
+                DBusSignature('x'),
+                DBusArgumentDirection.in_,
+                name: 'subject',
+              ),
+            ],
+          ),
           DBusIntrospectMethod('Status', args: text),
           DBusIntrospectMethod('Waybar', args: text),
         ],
@@ -129,24 +145,30 @@ class _Control extends DBusObject {
         methodCall.interface != controlInterface) {
       return DBusMethodErrorResponse.unknownInterface();
     }
-    final command = _commands[methodCall.name];
-    if (command != null) {
-      try {
-        // Stopping may wait on the network; do not keep the caller that long.
-        await onCommand(command)
-            .timeout(const Duration(seconds: 10), onTimeout: () {});
-      } on Object {
-        return DBusMethodErrorResponse.failed('${methodCall.name} failed');
+    final Future<void> Function() run;
+    if (_commands[methodCall.name] case final command?) {
+      run = () => onCommand(command);
+    } else if (methodCall.name == 'Start') {
+      if (methodCall.signature != DBusSignature('x')) {
+        return DBusMethodErrorResponse.invalidArgs();
       }
-      return DBusMethodSuccessResponse();
+      run = () => onStart(methodCall.values.single.asInt64());
+    } else {
+      final value = switch (methodCall.name) {
+        'Status' => status(),
+        'Waybar' => waybarStatus(status()),
+        _ => null,
+      };
+      return value == null
+          ? DBusMethodErrorResponse.unknownMethod()
+          : DBusMethodSuccessResponse([DBusString(controlJson(value))]);
     }
-    final value = switch (methodCall.name) {
-      'Status' => status(),
-      'Waybar' => waybarStatus(status()),
-      _ => null,
-    };
-    return value == null
-        ? DBusMethodErrorResponse.unknownMethod()
-        : DBusMethodSuccessResponse([DBusString(controlJson(value))]);
+    try {
+      // Stopping may wait on the network; do not keep the caller that long.
+      await run().timeout(const Duration(seconds: 10), onTimeout: () {});
+    } on Object {
+      return DBusMethodErrorResponse.failed('${methodCall.name} failed');
+    }
+    return DBusMethodSuccessResponse();
   }
 }

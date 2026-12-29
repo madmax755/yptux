@@ -257,6 +257,27 @@ void main() {
       expect(h.api.sessions, hasLength(2));
     });
 
+    fakeTest('run leaves a restored session running', (h) {
+      h.boot();
+      h.timer.start(maths);
+      h.elapse(minutes(10));
+      h.shutdown();
+      h.elapse(minutes(1));
+
+      h.boot(settle: false);
+      // As soon as the login is back, which is before the session is.
+      h.auth.addListener(() {
+        if (h.auth.phase == AuthPhase.signedIn) h.timer.run();
+      });
+      h.flush();
+
+      expect(h.timer.phase, TimerPhase.running);
+      h.timer.pause();
+      h.timer.run();
+      expect(h.timer.phase, TimerPhase.running);
+      h.flush();
+    });
+
     fakeTest('ends a session abandoned long ago when last seen', (h) {
       h.boot();
       h.timer.start(maths);

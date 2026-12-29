@@ -8,12 +8,14 @@ share=$prefix/share
 lib=$prefix/lib/yptux
 
 rm -rf "$lib"
-mkdir -p "$lib" "$prefix/bin" "$share/applications" "$share/metainfo"
+rm -rf "$share/yptux"
+mkdir -p "$lib" "$prefix/bin" "$share/applications" "$share/metainfo" "$share/yptux"
 cp -R "$src/bundle/." "$lib"
 install -m 755 "$src/uninstall.sh" "$lib/uninstall.sh"
 ln -sf "$lib/yptux" "$prefix/bin/yptux"
 install -m 755 "$src/yptuxctl" "$prefix/bin/yptuxctl"
 cp -R "$src/icons/." "$share/icons"
+cp -R "$src/omarchy" "$share/yptux/omarchy"
 install -m 644 "$src/io.github.yptux.metainfo.xml" "$share/metainfo/"
 # Desktop launchers do not necessarily have $prefix/bin on their PATH.
 sed "s|^Exec=\([a-z]*\)|Exec=\"$prefix/bin/\1\"|" "$src/io.github.yptux.desktop" \

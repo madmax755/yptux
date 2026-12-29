@@ -41,13 +41,28 @@ void main() {
   test('a second instance shows the first and backs off', () async {
     await withBus(markTestSkipped, (bus) async {
       final commands = <RemoteCommand>[];
+      final started = <int>[];
       Future<void> record(RemoteCommand c) async => commands.add(c);
       Map<String, Object> status() => {'state': 'paused'};
 
       final first = DbusControlService(bus: bus.client());
-      expect(await first.start(onCommand: record, status: status), isTrue);
+      expect(
+        await first.start(
+          onCommand: record,
+          onStart: (id) async => started.add(id),
+          status: status,
+        ),
+        isTrue,
+      );
       final second = DbusControlService(bus: bus.client());
-      expect(await second.start(onCommand: record, status: status), isFalse);
+      expect(
+        await second.start(
+          onCommand: record,
+          onStart: (_) async {},
+          status: status,
+        ),
+        isFalse,
+      );
       expect(commands, [RemoteCommand.show]);
 
       final remote = DBusRemoteObject(
@@ -63,6 +78,12 @@ void main() {
         RemoteCommand.stop,
         RemoteCommand.mini,
       ]);
+      await remote.callMethod(controlInterface, 'Start', [const DBusInt64(7)]);
+      expect(started, [7]);
+      await expectLater(
+        remote.callMethod(controlInterface, 'Start', [const DBusString('7')]),
+        throwsA(isA<DBusMethodResponseException>()),
+      );
       final reply = await remote.callMethod(
         controlInterface,
         'Status',
@@ -77,9 +98,11 @@ void main() {
     await withBus(markTestSkipped, (bus) async {
       const subject = 'Bo\'s "A\\B" 数学';
       final commands = <RemoteCommand>[];
+      final started = <int>[];
       final service = DbusControlService(bus: bus.client());
       await service.start(
         onCommand: (c) async => commands.add(c),
+        onStart: (id) async => started.add(id),
         status: () => {'state': 'running', 'subject': subject},
       );
 
@@ -112,6 +135,12 @@ void main() {
         expect(jsonDecode('${waybar.stdout}')['class'], 'running');
         expect((await ctl(['toggle'])).exitCode, 0);
         expect(commands.removeLast(), RemoteCommand.toggle);
+        expect((await ctl(['lock'])).exitCode, 0);
+        expect(commands.removeLast(), RemoteCommand.lock);
+        expect((await ctl(['start', '42'])).exitCode, 0, reason: tool);
+        expect(started.removeLast(), 42);
+        expect((await ctl(['start', 'x; reboot'])).exitCode, 2);
+        expect(started, isEmpty);
       }
 
       await service.close();

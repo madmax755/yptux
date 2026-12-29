@@ -46,6 +46,9 @@ die() {
     exit 1
 }
 
+grep -q "\"version\": \"$version\"" packaging/omarchy/manifest.json ||
+    die "packaging/omarchy/manifest.json is not at version $version"
+
 flutter build linux --release "$@"
 
 # Verify every ELF file: relocatable search paths only, and every dependency
@@ -93,16 +96,18 @@ cp -R "$bundle" "$tar_root/bundle"
 cp -R packaging/icons "$tar_root/icons"
 install -m 755 packaging/yptuxctl packaging/install.sh packaging/uninstall.sh "$tar_root/"
 install -m 644 packaging/io.github.yptux.desktop packaging/io.github.yptux.metainfo.xml LICENSE NOTICE "$tar_root/"
+cp -R packaging/omarchy "$tar_root/omarchy"
 install -m 644 assets/icon.svg -D "$tar_root/icons/hicolor/scalable/apps/io.github.yptux.svg"
 tar -C dist --owner=0 --group=0 -czf "dist/$name.tar.gz" "$name"
 
 deb=dist/deb
 mkdir -p "$deb/DEBIAN" "$deb/usr/lib" "$deb/usr/bin" "$deb/usr/share/applications" \
-    "$deb/usr/share/metainfo" "$deb/usr/share/doc/yptux"
+    "$deb/usr/share/metainfo" "$deb/usr/share/doc/yptux" "$deb/usr/share/yptux"
 cp -R "$bundle" "$deb/usr/lib/yptux"
 ln -s ../lib/yptux/yptux "$deb/usr/bin/yptux"
 install -m 755 packaging/yptuxctl "$deb/usr/bin/yptuxctl"
 cp -R "$tar_root/icons" "$deb/usr/share/icons"
+cp -R packaging/omarchy "$deb/usr/share/yptux/omarchy"
 install -m 644 packaging/io.github.yptux.desktop "$deb/usr/share/applications/"
 install -m 644 packaging/io.github.yptux.metainfo.xml "$deb/usr/share/metainfo/"
 install -m 644 LICENSE "$deb/usr/share/doc/yptux/copyright"

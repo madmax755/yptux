@@ -1,0 +1,34 @@
+{
+  "schemaVersion": 1,
+  "id": "yptux.timer",
+  "name": "Study Timer",
+  "version": "0.1.0",
+  "author": "yptux contributors",
+  "license": "GPL-3.0-only",
+  "description": "The yptux study timer in the bar: time, today's goal, and subjects to start or switch to.",
+  "kinds": ["bar-widget"],
+  "entryPoints": { "barWidget": "Panel.qml" },
+  "barWidget": {
+    "displayName": "Study Timer",
+    "description": "Start, pause and switch subjects, and see today's study time.",
+    "category": "Tools",
+    "allowMultiple": false,
+    "defaultSection": "right",
+    "defaults": { "label": "session", "showSubject": false },
+    "schema": [
+      {
+        "key": "label",
+        "type": "enum",
+        "label": "Time in the bar",
+        "options": ["session", "today", "none"],
+        "defaultValue": "session"
+      },
+      {
+        "key": "showSubject",
+        "type": "boolean",
+        "label": "Show the subject in the bar",
+        "defaultValue": false
+      }
+    ]
+  }
+}

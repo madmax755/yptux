@@ -11,6 +11,22 @@ set -euo pipefail
 
 root=$(cd "$(dirname "$0")/.." && pwd)
 
+if [ -z "${E2E_PART:-}" ]; then
+    # Side by side: the offline part mostly waits.
+    if [ -z "${FAKE_SERVER:-}" ]; then
+        compiled=$(mktemp -d /tmp/yptux-e2e.XXXXXX)
+        trap 'rm -rf "$compiled"' EXIT
+        export FAKE_SERVER=$compiled/fake_server
+        dart compile exe "$root/tool/fake_server.dart" -o "$FAKE_SERVER" >/dev/null
+    fi
+    E2E_PART=main "$0" "$@" &
+    main=$!
+    status=0
+    E2E_PART=offline "$0" "$@" || status=$?
+    wait "$main" || status=$?
+    exit "$status"
+fi
+
 if [ -z "${E2E_DIR:-}" ]; then
     app=$(realpath "${1:-$root/build/linux/x64/release/bundle/yptux}")
     [ -x "$app" ] || {
@@ -20,11 +36,6 @@ if [ -z "${E2E_DIR:-}" ]; then
     E2E_DIR=$(mktemp -d /tmp/yptux-e2e.XXXXXX)
     export E2E_DIR
     trap 'rm -rf "$E2E_DIR"' EXIT
-    if [ -z "${FAKE_SERVER:-}" ]; then
-        FAKE_SERVER=$E2E_DIR/fake_server
-        dart compile exe "$root/tool/fake_server.dart" -o "$FAKE_SERVER" >/dev/null
-    fi
-    export FAKE_SERVER
     export HOME=$E2E_DIR/home
     export XDG_CONFIG_HOME=$HOME/config XDG_DATA_HOME=$HOME/data
     export XDG_STATE_HOME=$HOME/state XDG_CACHE_HOME=$HOME/cache
@@ -116,7 +127,7 @@ count() {
 seen=0
 expect() {
     local wanted
-    wanted=$(printf '%s\n' "$@")
+    wanted=$([ $# = 0 ] || printf '%s\n' "$@")
     for _ in $(seq 100); do
         [ "$(study | tail -n +$((seen + 1)))" = "$wanted" ] && break
         sleep 0.1
@@ -127,7 +138,7 @@ expect() {
 }
 
 window() {
-    xdotool search --onlyvisible --name '^yptux$' | tail -n 1
+    xdotool search --onlyvisible --name '^yptux$' 2>/dev/null | tail -n 1 | grep .
 }
 
 launch() {
@@ -165,8 +176,9 @@ exits() {
     done
     kill -0 "$app_pid" 2>/dev/null && fail "$1: the app did not exit"
     local status=0
-    wait "$app_pid" || status=$?
-    [ "$status" = 0 ] || fail "$1: exit status $status"
+    wait "$app_pid" 2>/dev/null || status=$?
+    # 127: started by yptuxctl, so not ours to ask.
+    [ "$status" = 0 ] || [ "$status" = 127 ] || fail "$1: exit status $status"
 }
 
 ctl() {
@@ -195,6 +207,25 @@ xdotool key Return
 wait_for "the day log" sh -c "curl -s $YPTUX_API_BASE/__fake/log | grep -q /logs/day"
 sleep 1.5
 
+if [ "$E2E_PART" = offline ]; then
+    echo "e2e: offline time is sent once"
+    fake fail '{"mode":"drop"}'
+    press 3 2
+    press s
+    fake fail '{"mode":"none"}'
+    # The dropped start is in the server's log too.
+    expect "start English"
+    # It may still arrive, so for a minute the time must not be sent as well.
+    press ctrl+r 3
+    expect
+    sleep 60
+    press ctrl+r 2
+    press ctrl+r 2
+    expect "manual English"
+    echo "e2e: PASS offline"
+    exit 0
+fi
+
 echo "e2e: start, pause, resume, switch, stop"
 press 1
 press space
@@ -204,24 +235,29 @@ press s
 expect "start Mathematics" "stop Mathematics" "start Mathematics" \
     "stop Mathematics" "start Physics" "stop Physics"
 
-echo "e2e: offline time is sent once"
-fake fail '{"mode":"drop"}'
-press 3 2
-press s
-fake fail '{"mode":"none"}'
-# The dropped start is in the server's log too.
-expect "start English"
-press ctrl+r 2
-press ctrl+r 2
-expect "manual English"
-
 echo "e2e: yptuxctl"
 ctl toggle
 ctl status | grep -q '"state":"running"' || fail "status is not running"
 sleep 1.2
 ctl stop
 ctl status | grep -q '"state":"idle"' || fail "status is not idle"
-expect "start English" "stop English"
+expect "start Physics" "stop Physics"
+
+echo "e2e: the status file for desktop widgets"
+status_file=$XDG_RUNTIME_DIR/yptux.json
+in_status() {
+    wait_for "$1 in the status file" grep -q "$1" "$status_file"
+}
+in_status '"state":"idle"'
+subject=$(sed 's/.*"id":\([0-9]*\),"title":"Physics".*/\1/' "$status_file")
+ctl start "$subject"
+in_status '"state":"running","active":'"$subject"',"subject":"Physics"'
+sleep 1.2
+# Again: the running subject keeps running.
+ctl start "$subject"
+ctl stop
+in_status '"state":"idle"'
+expect "start Physics" "stop Physics"
 
 echo "e2e: a second launch hands over"
 timeout 10 "$app" >>"$log" 2>&1 || fail "second instance did not exit cleanly"
@@ -234,6 +270,17 @@ wait "$app_pid" 2>/dev/null || true
 relaunch
 ctl status | grep -q '"state":"running","subject":"History"' ||
     fail "the session was not restored"
+kill -9 "$app_pid"
+wait "$app_pid" 2>/dev/null || true
+YPTUX=$app ctl toggle
+ctl status | grep -q '"state":"running","subject":"History"' ||
+    fail "the hotkey did not leave the restored session running"
+# The crash left the old file behind.
+wait_for "a fresh status file" sh -c "! grep -q '\"pid\":$app_pid,' '$status_file'"
+app_pid=$(sed 's/.*"pid":\([0-9]*\).*/\1/' "$status_file")
+ctl show
+wait_for "the window" window
+focus
 
 echo "e2e: Ctrl+Q while running"
 xdotool key --clearmodifiers ctrl+q
@@ -257,6 +304,20 @@ press 6
 kill -TERM "$app_pid"
 exits "SIGTERM"
 expect "start Reading" "stop Reading"
+[ ! -e "$status_file" ] || fail "the status file outlived the app"
+
+echo "e2e: a hotkey starts yptux in the background"
+YPTUX=$app ctl toggle
+in_status '"state":"running"'
+background=$(sed 's/.*"pid":\([0-9]*\).*/\1/' "$status_file")
+pids+=("$background")
+! window || fail "the window opened"
+ctl show
+wait_for "the window" window
+ctl stop
+expect "start Reading" "stop Reading"
+kill -TERM "$background"
+wait_for "the exit" sh -c "! kill -0 $background"
 
 echo "e2e: files are private and hold no password"
 loose=$(find "$XDG_CONFIG_HOME/yptux" "$XDG_DATA_HOME/yptux" "$XDG_STATE_HOME/yptux" \
@@ -265,4 +326,4 @@ loose=$(find "$XDG_CONFIG_HOME/yptux" "$XDG_DATA_HOME/yptux" "$XDG_STATE_HOME/yp
 ! grep -rq wrong-password "$HOME" "$log" || fail "a password was written down"
 ! grep -Eq 'JWT |eyJ|demo@example\.com' "$log" || fail "secrets in the output"
 
-echo "e2e: PASS"
+echo "e2e: PASS main"

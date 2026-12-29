@@ -35,6 +35,7 @@ class WindowControllerImpl extends WindowController with WindowListener {
   Rect? _restore;
   final _hyprland = Hyprland.detect();
   Timer? _saveTimer;
+  Future<void>? _saving;
 
   @override
   bool get mini => _mini;
@@ -111,8 +112,10 @@ class WindowControllerImpl extends WindowController with WindowListener {
     windowManager.removeListener(this);
     if (_saveTimer?.isActive ?? false) {
       _saveTimer!.cancel();
-      await _save();
+      _saving = _save();
     }
+    // Also one already under way, or it leaves half a file behind.
+    await _saving;
     exit(0);
   }
 
@@ -126,7 +129,10 @@ class WindowControllerImpl extends WindowController with WindowListener {
   void onWindowResize() {
     if (_mini) return;
     _saveTimer?.cancel();
-    _saveTimer = Timer(const Duration(milliseconds: 500), _save);
+    _saveTimer = Timer(
+      const Duration(milliseconds: 500),
+      () => _saving = _save(),
+    );
   }
 
   Future<void> _save() async {

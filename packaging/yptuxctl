@@ -1,5 +1,5 @@
 #!/bin/sh
-# Controls a running yptux, for global shortcuts and status bars.
+# Controls yptux, for global shortcuts and status bars.
 set -u
 
 name=io.github.yptux.App
@@ -7,7 +7,17 @@ path=/io/github/yptux/App
 interface=io.github.yptux.Control
 
 usage() {
-    echo "usage: yptuxctl toggle|stop|show|mini|status [--waybar]" >&2
+    cat >&2 <<USAGE
+usage: yptuxctl <command>
+
+  toggle            start, pause or resume
+  start <subject>   start or switch to a subject, by id
+  stop              stop the timer
+  show              open the window
+  mini              switch the mini player on or off
+  status [--waybar] print the timer as JSON
+  omarchy [remove]  put the timer on Omarchy's bar, or take it off
+USAGE
     exit 2
 }
 
@@ -20,11 +30,12 @@ die() {
 call() {
     if command -v gdbus >/dev/null 2>&1; then
         out=$(gdbus call --session --timeout 15 --dest "$name" \
-            --object-path "$path" --method "$interface.$1" 2>&1) || fail
+            --object-path "$path" --method "$interface.$1" -- ${2+"$2"} 2>&1) || return 1
         result=${out#"('"}
         result=${result%"',)"}
     elif command -v busctl >/dev/null 2>&1; then
-        out=$(busctl --user --timeout=15 call "$name" "$path" "$interface" "$1" 2>&1) || fail
+        out=$(busctl --user --timeout=15 call "$name" "$path" "$interface" "$1" \
+            ${2+x "$2"} 2>&1) || return 1
         result=${out#'s "'}
         result=${result%'"'}
     else
@@ -33,35 +44,107 @@ call() {
     result=$(printf '%s\n' "$result" | sed 's/\\\(.\)/\1/g')
 }
 
-fail() {
+running() {
     case $out in
-    *ServiceUnknown* | *"not provided"* | *"not activatable"*)
-        die "yptux is not running"
-        ;;
-    *) die "$out" ;;
+    *ServiceUnknown* | *"not provided"* | *"not activatable"*) return 1 ;;
     esac
+}
+
+fail() {
+    running && die "$out"
+    die "yptux is not running"
+}
+
+# Commands that ask for the timer start yptux when it is not running, in the
+# background, and wait for it to answer.
+call_or_launch() {
+    call "$@" && return
+    running && fail
+    app=${YPTUX:-$(dirname "$0")/yptux}
+    [ -x "$app" ] || app=$(command -v yptux) || fail
+    "$app" --hidden >/dev/null 2>&1 </dev/null &
+    # A session cut short by a crash is running again by then; whoever asked to
+    # start the timer does not want it paused.
+    [ "$1" != Toggle ] || set -- Run
+    tries=0
+    until call "$@"; do
+        running && fail
+        tries=$((tries + 1))
+        [ "$tries" -lt 50 ] || die "yptux did not start"
+        sleep 0.2
+    done
+}
+
+# Links the bar widget into the user's plugins, so upgrades reach it.
+omarchy() {
+    id=yptux.timer
+    plugins=$HOME/.config/omarchy/plugins
+    command -v omarchy-plugin-enable >/dev/null 2>&1 || die "this is not Omarchy"
+    if [ "${1-}" = remove ]; then
+        exec omarchy-plugin-remove "$id" --yes
+    fi
+    [ $# -eq 0 ] || usage
+    here=$(cd "$(dirname "$0")" && pwd)
+    source=$here/../share/yptux/omarchy
+    [ -d "$source" ] || source=$here/omarchy
+    source=$(cd "$source" 2>/dev/null && pwd) || die "the bar widget is not installed"
+    omarchy-plugin-validate "$source" || exit 1
+    if [ -e "$plugins/$id" ] && [ ! -L "$plugins/$id" ]; then
+        die "$plugins/$id is not from this package; remove it first"
+    fi
+    mkdir -p "$plugins"
+    ln -sfn "$source" "$plugins/$id"
+    omarchy-shell shell rescanPlugins >/dev/null || exit 1
+    tries=0
+    until omarchy-plugin-list | grep -q "$id"; do
+        tries=$((tries + 1))
+        [ "$tries" -lt 40 ] || die "Omarchy did not pick up the widget"
+        sleep 0.1
+    done
+    omarchy-bar put "$id" || exit 1
+    cat <<DONE
+The study timer is on your bar. Hotkeys, for ~/.config/hypr/bindings.lua:
+
+  o.bind("SUPER + Y", "Study timer: start or pause", "yptuxctl toggle")
+  o.bind("SUPER + CTRL + Y", "Study timer", { panel = "$id" })
+DONE
 }
 
 [ $# -ge 1 ] || usage
 command=$1
 shift
 case $command in
-toggle) method=Toggle ;;
-stop) method=Stop ;;
-show) method=Show ;;
-mini) method=Mini ;;
+omarchy)
+    omarchy "$@"
+    exit
+    ;;
+start)
+    case ${1-} in
+    '' | *[!0-9]*) usage ;;
+    esac
+    [ $# -eq 1 ] || usage
+    call_or_launch Start "$1"
+    exit
+    ;;
 status)
     method=Status
     if [ "${1-}" = --waybar ]; then
         method=Waybar
         shift
     fi
+    [ $# -eq 0 ] || usage
+    call "$method" || fail
+    printf '%s\n' "$result"
+    exit
     ;;
-*) usage ;;
 esac
 [ $# -eq 0 ] || usage
-
-call "$method"
 case $command in
-status) printf '%s\n' "$result" ;;
+toggle) call_or_launch Toggle ;;
+show) call_or_launch Show ;;
+mini) call_or_launch Mini ;;
+stop) call Stop || fail ;;
+# Omarchy's bar reports the lock screen through this.
+lock) call Lock || fail ;;
+*) usage ;;
 esac

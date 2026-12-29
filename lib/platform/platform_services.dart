@@ -24,7 +24,9 @@ abstract interface class SessionMonitor {
   Future<void> close();
 }
 
-enum RemoteCommand { toggle, stop, show, mini }
+/// [lock] comes from desktops whose lock screen reports to nobody else.
+/// [run] is [toggle] that never pauses.
+enum RemoteCommand { toggle, run, stop, show, mini, lock }
 
 class TrayState {
   const TrayState({
@@ -55,6 +57,7 @@ abstract interface class ControlService {
   /// itself, and this process should exit). True also when there is no bus.
   Future<bool> start({
     required Future<void> Function(RemoteCommand command) onCommand,
+    required Future<void> Function(int subjectId) onStart,
     required Map<String, Object> Function() status,
   });
   Future<void> close();

@@ -60,8 +60,13 @@ none.
 `Space` start or pause, `S` stop, `1`–`9` start a subject, `Ctrl+M` mini player,
 `F1` for the rest.
 
-`yptuxctl toggle|stop|show|mini|status` controls the running app. Bind it to a
-global shortcut in your desktop's settings; this works on Wayland too. For Waybar:
+`yptuxctl toggle|start <id>|stop|show|mini|status` controls the app from anywhere,
+Wayland included; bind it to a global shortcut in your desktop's settings. It
+starts yptux in the background if needed (`yptux --hidden` does the same at login).
+
+Status bars can watch `$XDG_RUNTIME_DIR/yptux.json`, which is rewritten whenever
+the timer changes ([fields](lib/platform/status_file.dart)), or poll `yptuxctl
+status`. For Waybar:
 
 ```json
 "custom/yptux": {
@@ -70,14 +75,32 @@ global shortcut in your desktop's settings; this works on Wayland too. For Wayba
 }
 ```
 
-On Omarchy yptux follows the desktop theme live, colours and corners (Settings >
-Theme > System). On Hyprland the mini player floats itself, pinned in the top
-right corner. To bind keys on Omarchy, add to `~/.config/hypr/bindings.lua`:
+## Omarchy
+
+```sh
+yptuxctl omarchy          # puts the timer on the bar; "yptuxctl omarchy remove" takes it off
+```
+
+The bar shows the running time. Click it for a panel with today's goal and your
+subjects, right-click to start or pause, middle-click to open yptux. In the panel:
+arrows and `Enter` start or switch to a subject, `P` pauses, `S` stops, `M` is the
+mini player, `O` opens yptux. To choose what the bar shows:
+
+```sh
+omarchy bar set yptux.timer label today        # or session, none
+omarchy bar set yptux.timer showSubject true --json
+```
+
+Hotkeys go in `~/.config/hypr/bindings.lua`:
 
 ```lua
-o.bind("SUPER + F9", "Study timer: start or pause", "yptuxctl toggle")
-o.bind("SUPER + F10", "Study timer: mini player", "yptuxctl mini")
+o.bind("SUPER + Y", "Study timer: start or pause", "yptuxctl toggle")
+o.bind("SUPER + CTRL + Y", "Study timer", { panel = "yptux.timer" })
 ```
+
+yptux follows the desktop theme live, colours and corners (Settings > Theme >
+System). The mini player floats itself, pinned in the top right corner. Pausing on
+lock needs the bar widget, because Omarchy tells nobody else about its lock screen.
 
 ## Development
 

@@ -10,5 +10,5 @@ rm -f "$prefix/bin/yptux" "$prefix/bin/yptuxctl" \
     "$share/metainfo/io.github.yptux.metainfo.xml" \
     "$share"/icons/hicolor/*/apps/io.github.yptux.png \
     "$share/icons/hicolor/scalable/apps/io.github.yptux.svg"
-rm -rf "$prefix/lib/yptux"
+rm -rf "$prefix/lib/yptux" "$share/yptux"
 echo "Removed yptux from $prefix"
