@@ -17,10 +17,29 @@ void main() {
       return StatsControllerImpl(
         auth: h.auth,
         api: h.api,
+        timer: h.timer,
         settings: h.settings,
         now: h.now,
       );
     }
+
+    fakeTest('today matches the timer, sent or not', (h) {
+      final s = stats(h);
+      s.load();
+      h.flush();
+      h.api.offline = true;
+      h.timer.start(maths);
+      h.elapse(minutes(47));
+      h.timer.stop();
+      h.flush();
+
+      expect(s.history.last.total, minutes(47));
+      expect(s.streak, 1);
+      expect(s.day!.total, h.timer.todayTotal);
+      expect(s.day!.subjects.single.duration, minutes(47));
+      expect(s.day!.sessions.single.color, maths.color);
+      s.dispose();
+    });
 
     fakeTest('builds a continuous history and streak', (h) {
       h.api

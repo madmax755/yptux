@@ -55,6 +55,7 @@ class _App {
     stats = StatsControllerImpl(
       auth: auth,
       api: api,
+      timer: timer,
       settings: settings,
       now: now,
     );
@@ -183,6 +184,8 @@ void main() {
     await a.timer.stop();
     await a.settle();
 
+    // The stop's reply carries no colours of its own.
+    expect(a.timer.todaySessions.map((s) => s.color), everyElement(isNotNull));
     expect(await recorded(a), {'Physics': 10, 'English': 7});
     await expectTotal(a, base, 17);
     expect(a.sync.pending, 0);

@@ -13,7 +13,7 @@ import 'sync_controller.dart';
 class _Session {
   _Session(this.subject, {this.accumulated = Duration.zero});
 
-  final Subject subject;
+  Subject subject;
 
   /// Study time of the slices before the last pause.
   Duration accumulated;
@@ -84,6 +84,13 @@ class TimerControllerImpl extends TimerController {
   bool _disposed = false;
   Timer? _tick;
   Timer? _poll;
+
+  /// The minute figures listeners last heard of from a tick.
+  (int, int)? _ticked;
+
+  /// Today without the live slice. Adding the day up is too much for every
+  /// tick, and it only changes when listeners are told.
+  Duration? _settled;
   Future<void> _writes = Future.value();
 
   /// Bumped by every timer transition; a day log requested before one says
@@ -412,7 +419,8 @@ class TimerControllerImpl extends TimerController {
         if (e.kind == YptErrorKind.network || e.kind == YptErrorKind.protocol) {
           slice
             ..unverified = true
-            ..sentAt = _now();
+            ..sentAt = _now()
+            ..confirmedAt = _now();
         } else if (e.kind == YptErrorKind.rejected) {
           _notice =
               'YPT refused to start the timer: ${e.message} '
@@ -673,6 +681,11 @@ class TimerControllerImpl extends TimerController {
     }
     if (_disposed || userId != _userId || fetch != _fetches) return;
     _applyLog(log);
+    // The account usually names the session when the day log does not.
+    if (_lacksName(log)) {
+      await auth.refreshAccount();
+      if (_disposed || userId != _userId || fetch != _fetches) return;
+    }
     if (quiet &&
         !sync.syncing &&
         operations == sync.operations &&
@@ -686,9 +699,67 @@ class TimerControllerImpl extends TimerController {
     if (log.total > Duration.zero) _applyLog(log);
   }
 
+  Subject? _subjectNamed(String? title) => title == null
+      ? null
+      : auth.account?.subjects
+            .where((s) => subjectKey(s.title) == subjectKey(title))
+            .firstOrNull;
+
+  /// The running session's subject, which day logs often omit.
+  String? _activeTitle(DayLog log) {
+    if (log.activeSubject case final title?) return title;
+    final account = auth.account?.today;
+    final since = account?.activeSince;
+    final wanted = log.activeSince;
+    return since != null &&
+            wanted != null &&
+            since.difference(wanted).abs() < _sameStart
+        ? account!.activeSubject
+        : null;
+  }
+
+  /// Whether [log] shows a session we would adopt, or did, without a name.
+  bool _lacksName(DayLog log) {
+    final since = log.activeSince;
+    if (!log.isStudying || since == null || _activeTitle(log) != null) {
+      return false;
+    }
+    final live = _session?.live;
+    return live == null ? !_endedHere(since, null) : live.subject.id == 0;
+  }
+
+  /// A stop's answer names subjects without their colours or ids.
+  DayLog _completed(DayLog log) => DayLog(
+    date: log.date,
+    total: log.total,
+    subjects: [
+      for (final t in log.subjects)
+        SubjectTotal(
+          id: t.id ?? _subjectNamed(t.title)?.id,
+          title: t.title,
+          color: t.color ?? _subjectNamed(t.title)?.color,
+          duration: t.duration,
+        ),
+    ],
+    sessions: [
+      for (final s in log.sessions)
+        StudySession(
+          subject: s.subject,
+          subjectId: s.subjectId ?? _subjectNamed(s.subject)?.id,
+          color: s.color ?? _subjectNamed(s.subject)?.color,
+          start: s.start,
+          duration: s.duration,
+        ),
+    ],
+    isStudying: log.isStudying,
+    activeSince: log.activeSince,
+    lastStoppedAt: log.lastStoppedAt,
+    activeSubject: log.activeSubject,
+  );
+
   void _applyLog(DayLog log) {
     if (log.date != _today) return;
-    _log = log;
+    _log = _completed(log);
     _markReflected();
     notifyListeners();
   }
@@ -720,7 +791,7 @@ class TimerControllerImpl extends TimerController {
       return;
     }
     final since = sessionLog.activeSince ?? today.activeSince;
-    final subject = sessionLog.activeSubject ?? today.activeSubject;
+    final subject = _activeTitle(sessionLog) ?? _activeTitle(today);
     if ((sessionLog.isStudying || today.isStudying) && since != null) {
       final mine =
           startsNear(since, live.start) &&
@@ -729,10 +800,11 @@ class TimerControllerImpl extends TimerController {
               live.isFor(subject) ||
               subjectKey(subject) == subjectKey(_current(live.subject).title));
       if (mine) {
+        if (!live.seenInLog) live.confirmedAt = since;
         live
           ..serverStarted = true
-          ..confirmedAt ??= since
           ..seenInLog = true;
+        _name(subject);
         _persist();
       } else if (live.serverStarted &&
           since.isAfter(live.confirmedAt!.add(const Duration(seconds: 30)))) {
@@ -752,6 +824,16 @@ class TimerControllerImpl extends TimerController {
     if (stoppedSince || (live.seenInLog && sameDay)) _dropSession();
   }
 
+  /// Names a session adopted before its subject was known.
+  void _name(String? title) {
+    final session = _session!;
+    final subject = _subjectNamed(title);
+    if (session.subject.id != 0 || subject == null) return;
+    session.subject = session.live!.subject = subject;
+    _lastSubjectId = subject.id;
+    _changed();
+  }
+
   /// Stopped on another device: YPT already has the time, so send nothing.
   void _dropSession() {
     _session = null;
@@ -763,16 +845,11 @@ class TimerControllerImpl extends TimerController {
   void _adopt(DayLog log) {
     final since = log.activeSince;
     if (!log.isStudying || since == null) return;
-    final title = log.activeSubject;
+    final title = _activeTitle(log);
     // The log also lags behind a stop: do not revive what was ended here.
     if (_endedHere(since, title)) return;
-    final all = auth.account?.subjects ?? const <Subject>[];
     final subject =
-        all
-            .where(
-              (s) => title != null && subjectKey(s.title) == subjectKey(title),
-            )
-            .firstOrNull ??
+        _subjectNamed(title) ??
         Subject(id: 0, title: title ?? 'Study', color: 0xFF9E9E9E);
     _session = _Session(subject)
       ..live = Slice(
@@ -792,13 +869,14 @@ class TimerControllerImpl extends TimerController {
   }
 
   /// Whether a running session reported as started at [since] is one of our
-  /// queued or delivered slices.
+  /// queued or delivered slices. A lagging log still reports our own start,
+  /// whereas a session begun after we stopped has a later one.
   bool _endedHere(DateTime since, String? title, {DateTime? closerThan}) =>
       sync.slices.any(
         (s) =>
             (title == null || s.isFor(title)) &&
             !since.isBefore(s.start.subtract(const Duration(minutes: 1))) &&
-            !since.isAfter(s.end.add(const Duration(seconds: 30))) &&
+            !since.isAfter((s.confirmedAt ?? s.start).add(_clockSkew)) &&
             (closerThan == null ||
                 since.difference(s.start).abs() <
                     since.difference(closerThan).abs()),
@@ -820,10 +898,28 @@ class TimerControllerImpl extends TimerController {
     }
   }
 
+  /// Displays that count seconds refresh themselves, so listeners only hear
+  /// when a figure shown to the minute has moved.
   void _onTick() {
     if (_rollOver()) _fetch();
     _advancePomodoro();
+    final live = _session?.live;
+    // Nothing shown moves while paused.
+    if (live == null) return;
+    final today = _liveToday == null ? Duration.zero : _since(live.start);
+    final figures = (
+      elapsed.inMinutes,
+      ((_settled ??= todayTotal - today) + today).inMinutes,
+    );
+    if (figures == _ticked) return;
+    _ticked = figures;
     notifyListeners();
+  }
+
+  @override
+  void notifyListeners() {
+    _settled = null;
+    super.notifyListeners();
   }
 
   bool _rollOver() {
@@ -1006,7 +1102,11 @@ class TimerControllerImpl extends TimerController {
       final abandoned = _now().difference(deadline) > _abandonedBreak;
       _restartFocus();
       onPomodoroPhase?.call(PomodoroPhase.focus);
-      if (!abandoned) resume();
+      if (abandoned) {
+        notifyListeners();
+      } else {
+        resume();
+      }
     }
   }
 

@@ -39,6 +39,9 @@ enum Variant {
 
   /// Stopping when nothing runs is refused.
   refusesIdleStop,
+
+  /// Day logs do not name the running subject.
+  nameless,
 }
 
 typedef _State = ({
@@ -110,6 +113,17 @@ class _Server extends FakeApi {
         total: current.total,
         subjects: current.subjects,
         sessions: current.sessions,
+      );
+    }
+    if (variant == Variant.nameless) {
+      return DayLog(
+        date: date,
+        total: current.total,
+        subjects: current.subjects,
+        sessions: current.sessions,
+        isStudying: current.isStudying,
+        activeSince: current.activeSince,
+        lastStoppedAt: current.lastStoppedAt,
       );
     }
     if (variant != Variant.lagging || lag == Duration.zero) return current;

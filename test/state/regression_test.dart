@@ -2,6 +2,7 @@
 library;
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:yptux/core/study_day.dart';
 import 'package:yptux/data/models.dart';
 import 'package:yptux/state/controllers.dart';
 import 'package:yptux/state/slice.dart';
@@ -23,6 +24,40 @@ class _StrictApi extends FakeApi {
       start,
       studied,
     );
+  }
+}
+
+/// Its account names the running session, its day log does not.
+class _AccountNamesApi extends _NamelessApi {
+  _AccountNamesApi(super.now);
+
+  bool reveals = true;
+
+  @override
+  AccountSnapshot get snapshot => AccountSnapshot(
+    profile: super.snapshot.profile,
+    subjects: subjects,
+    today: DayLog(
+      date: StudyDay.of(now()),
+      isStudying: active != null,
+      activeSince: active?.since,
+      activeSubject: reveals ? active?.subject : null,
+    ),
+  );
+}
+
+/// Answers a stop with a log that knows no colours.
+class _PlainReplyApi extends FakeApi {
+  _PlainReplyApi(super.now);
+
+  @override
+  Future<DayLog?> stopStudy({
+    required Subject subject,
+    required DateTime start,
+    required Duration studied,
+  }) async {
+    await super.stopStudy(subject: subject, start: start, studied: studied);
+    return log(StudyDay.of(start));
   }
 }
 
@@ -130,6 +165,87 @@ void main() {
     expect(h.api.sessions, hasLength(1));
     expect(h.timer.todayTotal, h.serverTotal);
   }, server: _NamelessApi.new);
+
+  fakeTest('a stop answered without colours does not turn today grey', (h) {
+    h.boot();
+    for (final subject in [maths, art]) {
+      h.timer.start(subject);
+      h.elapse(minutes(5));
+      h.timer.stop();
+      h.flush();
+    }
+
+    expect(h.timer.todaySessions.map((s) => s.color), [maths.color, art.color]);
+    expect(
+      h.timer.todayBySubject.map((s) => s.color),
+      containsAll([maths.color, art.color]),
+    );
+  }, server: _PlainReplyApi.new);
+
+  fakeTest('a phone session is named after what the account says', (h) {
+    h.boot();
+    h.api.active = (subject: 'Art', since: h.now());
+    h.timer.refresh();
+    h.flush();
+    h.elapse(minutes(2));
+
+    expect(h.timer.active!.id, art.id);
+    expect(h.timer.active!.color, art.color);
+  }, server: _AccountNamesApi.new);
+
+  fakeTest('a phone session is renamed when the name arrives', (h) {
+    h.boot();
+    final api = h.api as _AccountNamesApi..reveals = false;
+    api.active = (subject: 'Art', since: h.now());
+    h.elapse(minutes(2));
+    expect(h.timer.active!.title, 'Study');
+
+    api.reveals = true;
+    h.elapse(minutes(2));
+    expect(h.timer.active!.id, art.id);
+    expect(h.timer.elapsed, greaterThan(minutes(3)));
+  }, server: _AccountNamesApi.new);
+
+  fakeTest('a phone start just after stopping here is picked up', (h) {
+    h.boot();
+    h.timer.start(maths);
+    h.elapse(minutes(10));
+    h.timer.stop();
+    h.flush();
+    h.elapse(seconds(10));
+    h.api.active = (subject: 'Art', since: h.now());
+    h.elapse(minutes(2));
+
+    expect(h.timer.phase, TimerPhase.running);
+    expect(h.timer.startedElsewhere, true);
+  }, server: _NamelessApi.new);
+
+  fakeTest('a lagging log does not revive what was just stopped', (h) {
+    h.boot();
+    h.timer.start(maths);
+    h.elapse(seconds(20));
+    final stale = h.api.log('2026-03-10');
+    h.timer.stop();
+    h.flush();
+    h.api.staleLog = (date) => stale;
+    h.timer.refresh();
+    h.flush();
+
+    expect(h.timer.phase, TimerPhase.idle);
+  }, server: _NamelessApi.new);
+
+  fakeTest('ticks are silent while paused', (h) {
+    h.boot();
+    h.timer.start(maths);
+    h.elapse(seconds(2));
+    h.timer.pause();
+    h.elapse(seconds(2));
+    var heard = 0;
+    h.timer.addListener(() => heard++);
+    h.elapse(seconds(50));
+
+    expect(heard, 0);
+  });
 
   fakeTest('a session stopped on the phone is not recorded again', (h) {
     h.boot();

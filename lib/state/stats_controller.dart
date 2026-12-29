@@ -8,10 +8,12 @@ class StatsControllerImpl extends StatsController {
   StatsControllerImpl({
     required this.auth,
     required this.api,
+    required this.timer,
     required this.settings,
     DateTime Function()? now,
   }) : _now = now ?? DateTime.now {
     auth.addListener(_onAuth);
+    timer.addListener(notifyListeners);
     _userId = auth.userId;
   }
 
@@ -19,6 +21,9 @@ class StatsControllerImpl extends StatsController {
 
   final AuthControllerImpl auth;
   final YptApi api;
+
+  /// Today comes from here: it knows of time YPT does not have yet.
+  final TimerController timer;
   final SettingsController settings;
   final DateTime Function() _now;
 
@@ -46,9 +51,26 @@ class StatsControllerImpl extends StatsController {
   @override
   DateTime get selectedDay => _selected ?? _today;
   @override
-  DayLog? get day => _day;
+  DayLog? get day {
+    final date = StudyDay.format(selectedDay);
+    if (_userId == null || date != StudyDay.format(_today)) return _day;
+    return DayLog(
+      date: date,
+      total: timer.todayTotal,
+      subjects: timer.todayBySubject,
+      sessions: timer.todaySessions,
+    );
+  }
+
   @override
-  List<DayTotal> get history => _history;
+  List<DayTotal> get history {
+    final today = StudyDay.format(_today);
+    return [
+      for (final d in _history)
+        d.date == today ? DayTotal(today, timer.todayTotal) : d,
+    ];
+  }
+
   @override
   int? get categoryRank => _categoryRank;
   @override
@@ -58,11 +80,12 @@ class StatsControllerImpl extends StatsController {
 
   @override
   int get streak {
+    final days = history;
     var count = 0;
-    for (var i = _history.length - 1; i >= 0; i--) {
-      if (_history[i].total > Duration.zero) {
+    for (var i = days.length - 1; i >= 0; i--) {
+      if (days[i].total > Duration.zero) {
         count++;
-      } else if (i != _history.length - 1) {
+      } else if (i != days.length - 1) {
         break;
       }
     }
@@ -189,6 +212,7 @@ class StatsControllerImpl extends StatsController {
   void dispose() {
     _disposed = true;
     auth.removeListener(_onAuth);
+    timer.removeListener(notifyListeners);
     super.dispose();
   }
 }

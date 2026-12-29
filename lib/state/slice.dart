@@ -48,12 +48,17 @@ class Slice {
   static const maxRejections = 5;
 
   final int userId;
-  final Subject subject;
+
+  /// Replaced once, if a session adopted without a name gets one.
+  Subject subject;
   final DateTime start;
   Duration studied;
 
   /// YPT acknowledged the start, so this slice is closed with a stop.
   bool serverStarted;
+
+  /// The latest YPT can have started this session, on its own clock once a day
+  /// log has shown it.
   DateTime? confirmedAt;
 
   /// A day log has shown this session as running.
