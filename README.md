@@ -18,29 +18,41 @@ and a study-timer widget for the [Omarchy](https://omarchy.org) bar.
 
 ## Install
 
+Each package is checked against its SHA-256 before anything is installed: if it
+doesn't match, the install step doesn't run. Releases are
+[immutable](https://docs.github.com/en/code-security/supply-chain-security/understanding-your-software-supply-chain/immutable-releases),
+so a published package can't be swapped.
+
 ### Omarchy and Arch
 
 ```sh
-curl -LO https://github.com/madmax755/yptux/releases/download/v0.1.1/yptux-0.1.1-1-x86_64.pkg.tar.xz
-sudo pacman -U yptux-0.1.1-1-x86_64.pkg.tar.xz
-yptuxctl omarchy          # Omarchy only: puts the timer on your bar
+curl -LO https://github.com/madmax755/yptux/releases/download/v0.1.2/yptux-0.1.2-1-x86_64.pkg.tar.xz
+echo "4aa9e03e54228a5838aac3a222dedadd71080e6b20b7cb7acd423d3f796357e4  yptux-0.1.2-1-x86_64.pkg.tar.xz" | sha256sum -c &&
+  sudo pacman -U ./yptux-0.1.2-1-x86_64.pkg.tar.xz
+```
+
+On Omarchy, then put the timer on your bar:
+
+```sh
+yptuxctl omarchy
 ```
 
 ### Debian and Ubuntu
 
 ```sh
-curl -LO https://github.com/madmax755/yptux/releases/download/v0.1.1/yptux_0.1.1_amd64.deb
-sudo apt install ./yptux_0.1.1_amd64.deb
+curl -LO https://github.com/madmax755/yptux/releases/download/v0.1.2/yptux_0.1.2_amd64.deb
+echo "3411cd248fa16887f2a2711a26854e31a4069b2f32e7ded69cecb200dd22c7c3  yptux_0.1.2_amd64.deb" | sha256sum -c &&
+  sudo apt install ./yptux_0.1.2_amd64.deb
 ```
 
 ### Any other distribution
 
-Download `yptux-0.1.1-linux-x64.tar.gz` from
-[Releases](https://github.com/madmax755/yptux/releases), then install it into
-`~/.local`:
+This installs into `~/.local`, without root:
 
 ```sh
-tar xf yptux-0.1.1-linux-x64.tar.gz && ./yptux-0.1.1-linux-x64/install.sh
+curl -LO https://github.com/madmax755/yptux/releases/download/v0.1.2/yptux-0.1.2-linux-x64.tar.gz
+echo "34eaed39ab54301a84062f115875efcd2ea4383cc8abe6613bfff00e05bc4bc1  yptux-0.1.2-linux-x64.tar.gz" | sha256sum -c &&
+  tar xf yptux-0.1.2-linux-x64.tar.gz && ./yptux-0.1.2-linux-x64/install.sh
 ```
 
 **Needs** an x86_64 machine, GTK 3 and glibc 2.35 or newer (Ubuntu 22.04, Debian
