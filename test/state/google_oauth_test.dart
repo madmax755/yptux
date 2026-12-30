@@ -51,7 +51,6 @@ void main() {
 
     expect(identity.subjectId, '123');
     expect(identity.email, 'a@example.com');
-    expect(identity.accessToken, 'at');
     expect(auth.queryParameters['code_challenge_method'], 'S256');
     expect(
       auth.queryParameters['code_challenge'],

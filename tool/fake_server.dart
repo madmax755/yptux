@@ -92,9 +92,7 @@ class FakeYptServer {
         'method': request.method,
         'path': request.uri.toString(),
         'time': _now().toIso8601String(),
-        'body': {...body}
-          ..remove('password')
-          ..remove('accessToken'),
+        'body': {...body}..remove('password'),
       });
       switch (_failMode) {
         case '500':
@@ -166,6 +164,7 @@ class FakeYptServer {
         if (body['password'] != _password) return _error('112');
         return _ok({'jwt': _token, ..._accountJson()});
       case ('POST', '/user/social/sign-up-jwt'):
+        if (body['accessToken'] != '') return _error('108');
         if (body['providerId'] != _googleProviderId) return _error('111');
         return _ok({'jwt': _token, ..._accountJson()});
     }
