@@ -2,7 +2,7 @@
 <component type="desktop-application">
   <id>io.github.yptux</id>
   <metadata_license>CC0-1.0</metadata_license>
-  <project_license>GPL-3.0-or-later</project_license>
+  <project_license>GPL-3.0-only</project_license>
   <name>yptux</name>
   <summary>Unofficial study timer for YPT (Yeolpumta)</summary>
   <description>
@@ -14,6 +14,8 @@
     <p>yptux is not affiliated with or endorsed by the makers of YPT.</p>
   </description>
   <launchable type="desktop-id">io.github.yptux.desktop</launchable>
+  <url type="homepage">https://github.com/madmax755/yptux</url>
+  <url type="bugtracker">https://github.com/madmax755/yptux/issues</url>
   <provides>
     <binary>yptux</binary>
     <binary>yptuxctl</binary>

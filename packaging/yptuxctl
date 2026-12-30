@@ -84,6 +84,11 @@ omarchy() {
         exec omarchy-plugin-remove "$id" --yes
     fi
     [ $# -eq 0 ] || usage
+    # Added from the plugin marketplace: it is already in place.
+    if [ -d "$plugins/$id/.git" ]; then
+        omarchy-plugin-enable "$id" >/dev/null && omarchy-bar put "$id"
+        exit
+    fi
     here=$(cd "$(dirname "$0")" && pwd)
     source=$here/../share/yptux/omarchy
     [ -d "$source" ] || source=$here/omarchy

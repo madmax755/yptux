@@ -4,7 +4,7 @@
 /// `dart run tool/fake_server.dart [--port 8787] [--empty]`
 ///
 /// Sign in with demo@example.com / demo. Control endpoints: POST
-/// `/__fake/remote-start` `{subject}`, `/__fake/remote-stop`, `/__fake/fail`
+/// `/__fake/remote-start` `{subject, minutes?}`, `/__fake/remote-stop`, `/__fake/fail`
 /// `{mode: none|500|drop|auth}`, and GET `/__fake/log`.
 library;
 
@@ -140,7 +140,11 @@ class FakeYptServer {
             .where((s) => s['tt'] == wanted || s['id'] == wanted)
             .firstOrNull;
         if (subject == null) return _error('104');
-        _begin(subject['id'] as int, subject['tt'] as String);
+        _begin(
+          subject['id'] as int,
+          subject['tt'] as String,
+          ago: Duration(minutes: body['minutes'] as int? ?? 0),
+        );
       case '/__fake/remote-stop':
         final running = _running;
         if (running != null) _finish(_now().difference(running.start));
@@ -289,9 +293,10 @@ class FakeYptServer {
 
   // Study state
 
-  void _begin(int subjectId, String title) {
-    _lastStart = _now();
-    _running = _Slice(subjectId, title, _now(), 0);
+  void _begin(int subjectId, String title, {Duration ago = Duration.zero}) {
+    final start = _now().subtract(ago);
+    _lastStart = start;
+    _running = _Slice(subjectId, title, start, 0);
   }
 
   void _finish(Duration studied) {

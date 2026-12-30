@@ -68,7 +68,16 @@ Panel {
     printErrors: false
   }
 
+  // Added as a plugin on its own, the widget has no app behind it yet.
+  property bool installed: true
+  Process {
+    id: lookup
+    command: ["sh", "-c", "command -v yptuxctl"]
+    onExited: function(code) { root.installed = code === 0 }
+  }
+
   function refresh() {
+    lookup.running = true
     process.reload()
     alive = !!parsed && process.text().trim() === "yptux"
     now = Date.now()
@@ -90,9 +99,14 @@ Panel {
   onLockedChanged: if (locked && timerState === "running" && status.pauseOnLock) control(["lock"])
 
   function control(args) { Util.execArgv(["yptuxctl"].concat(args)) }
+  function showInstall() { Util.execArgv(["xdg-open", "https://github.com/madmax755/yptux#install"]); close() }
   function toggleTimer() { control(["toggle"]) }
   function stopTimer() { if (timerState !== "idle") control(["stop"]) }
-  function openApp() { control(["show"]); close() }
+  function openApp() {
+    if (!installed) return showInstall()
+    control(["show"])
+    close()
+  }
   function openMini() { control(["mini"]); close() }
 
   // The subject under way pauses and resumes; any other takes over.
@@ -140,7 +154,7 @@ Panel {
     // The tooltip's text format is not ours to set, so subject names go in
     // without anything that could read as markup.
     tooltipText: {
-      if (!root.status) return strings.t("notRunning")
+      if (!root.status) return strings.t(root.installed ? "notRunning" : "notInstalled")
       if (!root.ready) return strings.t(root.status.restoring ? "restoring" : "signedOut")
       if (root.timerState === "idle") return strings.t("tooltip.idle").arg(Model.short(root.today))
       return strings.t("tooltip." + root.timerState)
@@ -190,7 +204,7 @@ Panel {
         PanelHero {
           title: root.timerState === "idle" ? strings.t("title") : root.status.subject
           meta: {
-            if (!root.status) return strings.t("notRunning")
+            if (!root.status) return strings.t(root.installed ? "notRunning" : "notInstalled")
             if (!root.ready) return strings.t(root.status.restoring ? "restoring" : "signedOut")
             return root.status.goal > 0
               ? strings.t("meta.today").arg(Model.short(root.today)).arg(Model.short(root.status.goal))
@@ -257,7 +271,7 @@ Panel {
           hasCursor: true
           foreground: root.foreground
           fontFamily: root.fontFamily
-          text: strings.t(root.status ? "action.signIn" : "action.launch")
+          text: strings.t(root.status ? "action.signIn" : (root.installed ? "action.launch" : "action.install"))
           onClicked: root.openApp()
         }
 
