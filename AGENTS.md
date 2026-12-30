@@ -15,8 +15,13 @@ tool/e2e.sh          # after packaging/build.sh
 ## Releases
 
 Pushing a `v*` tag publishes a GitHub release with the packages. Ask the owner
-before tagging. Bump `pubspec.yaml`, `manifest.json`, `appVersion` in
-`lib/ui/settings/account_groups.dart` and the README's download links together.
+before tagging. Releases are immutable, so a mistake needs a new version.
+
+1. Bump `pubspec.yaml`, `manifest.json` and `appVersion` in
+   `lib/ui/settings/account_groups.dart` together, push, then tag.
+2. Once the release is up, update the README's install section on `main`: the
+   links and the SHA-256 of each package. Until then it keeps pointing at the
+   previous release.
 
 ## Omarchy marketplace
 

@@ -12,7 +12,7 @@ import 'google_dialog.dart';
 import 'setting_rows.dart';
 import 'shortcuts_dialog.dart';
 
-const appVersion = '0.1.1';
+const appVersion = '0.1.2';
 const unofficialNotice =
     'Unofficial app. Not affiliated with or endorsed by YPT.';
 

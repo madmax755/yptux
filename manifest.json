@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "id": "yptux.timer",
   "name": "Study Timer",
-  "version": "0.1.1",
+  "version": "0.1.2",
   "author": "madmax755",
   "license": "GPL-3.0-only",
   "description": "YPT (Yeolpumta) study timer in the bar: running time, today's goal, and subjects to start or switch to. Needs the yptux app.",
