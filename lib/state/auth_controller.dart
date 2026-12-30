@@ -163,7 +163,6 @@ class AuthControllerImpl extends AuthController {
       return api.signInWithGoogle(
         subjectId: identity.subjectId,
         email: identity.email,
-        accessToken: identity.accessToken,
       );
     });
   }

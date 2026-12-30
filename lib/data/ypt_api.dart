@@ -35,7 +35,6 @@ abstract interface class YptApi {
   Future<AuthResult> signInWithGoogle({
     required String subjectId,
     required String email,
-    required String accessToken,
   });
 
   Future<AccountSnapshot> account();

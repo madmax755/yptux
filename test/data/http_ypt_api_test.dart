@@ -86,14 +86,12 @@ void main() {
   });
 
   test('Google sign-in, linked and unlinked', () async {
-    Future<AuthResult> google(String id) => api.signInWithGoogle(
-      subjectId: id,
-      email: 'demo@example.com',
-      accessToken: 'google-access',
-    );
+    Future<AuthResult> google(String id) =>
+        api.signInWithGoogle(subjectId: id, email: 'demo@example.com');
 
     expect((await google('demo-google-id')).token, isNotEmpty);
     expect(lastBody().keys, isNot(contains('nickname')));
+    expect(lastBody()['accessToken'], '');
     await expectLater(
       google('stranger'),
       _fails(
@@ -101,6 +99,23 @@ void main() {
         'No YPT account is linked to this Google account.',
       ),
     );
+  });
+
+  test('a refused sign-in does not claim a session expired', () async {
+    for (final response in [
+      http.Response('{"s":false,"c":"108"}', 200),
+      http.Response('', 401),
+    ]) {
+      final refusing = HttpYptApi(client: MockClient((_) async => response));
+      await expectLater(
+        refusing.signInWithGoogle(subjectId: 'x', email: 'a@example.com'),
+        throwsA(
+          isA<YptException>()
+              .having((e) => e.kind, 'kind', YptErrorKind.rejected)
+              .having((e) => e.message, 'message', contains('sign-in (code')),
+        ),
+      );
+    }
   });
 
   test('a bad token is an auth failure', () async {

@@ -7,15 +7,10 @@ import 'package:crypto/crypto.dart';
 import 'package:http/http.dart' as http;
 
 class GoogleIdentity {
-  const GoogleIdentity({
-    required this.subjectId,
-    required this.email,
-    required this.accessToken,
-  });
+  const GoogleIdentity({required this.subjectId, required this.email});
 
   final String subjectId;
   final String email;
-  final String accessToken;
 }
 
 /// [message] is safe to show.
@@ -139,7 +134,6 @@ class GoogleOAuth {
       return GoogleIdentity(
         subjectId: claims['sub'] as String,
         email: claims['email'] as String,
-        accessToken: body['access_token'] as String,
       );
     } on OAuthException {
       rethrow;

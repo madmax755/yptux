@@ -76,13 +76,14 @@ class HttpYptApi implements YptApi {
   Future<AuthResult> signInWithGoogle({
     required String subjectId,
     required String email,
-    required String accessToken,
   }) async {
     const unlinked = 'No YPT account is linked to this Google account.';
     final json = await _post(
       '/user/social/sign-up-jwt',
       {
-        'accessToken': accessToken,
+        // Blank on purpose, as in Desky and Mpt. With our own client's token
+        // here, YPT answered a real sign-in as unauthorised.
+        'accessToken': '',
         'providerId': 'g$subjectId',
         'email': email,
         'loginProvider': 'Google',
@@ -485,14 +486,18 @@ class HttpYptApi implements YptApi {
     } on IOException {
       throw _unreachable;
     }
-    return _decode(response, rejections);
+    return _decode(response, rejections, signedIn: signedIn);
   }
 
-  Json _decode(http.Response response, Map<String, String> rejections) {
+  Json _decode(
+    http.Response response,
+    Map<String, String> rejections, {
+    required bool signedIn,
+  }) {
     final status = response.statusCode;
     // Not 403: firewalls and captive portals answer that, and it must not cost
     // the user their login. YPT itself reports a bad token as code 108.
-    if (status == 401) throw _signedOut(null);
+    if (status == 401) throw signedIn ? _signedOut(null) : _notAccepted('401');
     if (status >= 500 ||
         (status >= 300 && status < 400) ||
         status == 408 ||
@@ -509,7 +514,7 @@ class HttpYptApi implements YptApi {
     }
     return switch (json?['s']) {
       true => json!,
-      false => throw _refusal(json!['c'], rejections),
+      false => throw _refusal(json!['c'], rejections, signedIn: signedIn),
       _ => throw _unexpected,
     };
   }
@@ -520,13 +525,24 @@ class HttpYptApi implements YptApi {
     code: code,
   );
 
-  YptException _refusal(Object? raw, Map<String, String> rejections) {
+  /// A sign-in has no session to expire.
+  YptException _notAccepted(String code) => YptException(
+    YptErrorKind.rejected,
+    'YPT did not accept this sign-in (code $code).',
+    code: code,
+  );
+
+  YptException _refusal(
+    Object? raw,
+    Map<String, String> rejections, {
+    required bool signedIn,
+  }) {
     // Only short, code-shaped values are kept: the server could echo anything.
     final text = asText(raw);
     final code = RegExp(r'^(\d{1,6}|[a-z_]{1,40})$').hasMatch(text)
         ? text
         : null;
-    if (code == '108') return _signedOut(code);
+    if (code == '108') return signedIn ? _signedOut(code) : _notAccepted('108');
     final message =
         rejections[code] ??
         switch (code) {

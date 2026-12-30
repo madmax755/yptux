@@ -119,7 +119,6 @@ class FakeApi implements YptApi {
   Future<AuthResult> signInWithGoogle({
     required String subjectId,
     required String email,
-    required String accessToken,
   }) => _call(
     'signInWithGoogle',
     () => AuthResult(token: 'google-token', account: snapshot),
