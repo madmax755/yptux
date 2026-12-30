@@ -11,35 +11,36 @@ and a study-timer widget for the [Omarchy](https://omarchy.org) bar.
 
 > **Unofficial and early.** Not affiliated with YPT, Yeolpumta or Pallo Inc. It
 > uses an undocumented API that can change without warning, and using it may
-> conflict with YPT's terms: your own account, at your own risk. It is tested
-> against a simulated YPT server, so start with a short session and check that it
-> shows up on your phone. [Reports welcome](https://github.com/madmax755/yptux/issues).
+> conflict with YPT's terms: your own account, at your own risk. It has been
+> used with a real account through Google sign-in, but few people have tried it
+> yet, so start with a short session and check that it shows up on your phone.
+> [Reports welcome](https://github.com/madmax755/yptux/issues).
 
 ## Install
 
 ### Omarchy and Arch
 
 ```sh
-curl -LO https://github.com/madmax755/yptux/releases/download/v0.1.0/yptux-0.1.0-1-x86_64.pkg.tar.xz
-sudo pacman -U yptux-0.1.0-1-x86_64.pkg.tar.xz
+curl -LO https://github.com/madmax755/yptux/releases/download/v0.1.1/yptux-0.1.1-1-x86_64.pkg.tar.xz
+sudo pacman -U yptux-0.1.1-1-x86_64.pkg.tar.xz
 yptuxctl omarchy          # Omarchy only: puts the timer on your bar
 ```
 
 ### Debian and Ubuntu
 
 ```sh
-curl -LO https://github.com/madmax755/yptux/releases/download/v0.1.0/yptux_0.1.0_amd64.deb
-sudo apt install ./yptux_0.1.0_amd64.deb
+curl -LO https://github.com/madmax755/yptux/releases/download/v0.1.1/yptux_0.1.1_amd64.deb
+sudo apt install ./yptux_0.1.1_amd64.deb
 ```
 
 ### Any other distribution
 
-Download `yptux-0.1.0-linux-x64.tar.gz` from
+Download `yptux-0.1.1-linux-x64.tar.gz` from
 [Releases](https://github.com/madmax755/yptux/releases), then install it into
 `~/.local`:
 
 ```sh
-tar xf yptux-0.1.0-linux-x64.tar.gz && ./yptux-0.1.0-linux-x64/install.sh
+tar xf yptux-0.1.1-linux-x64.tar.gz && ./yptux-0.1.1-linux-x64/install.sh
 ```
 
 **Needs** an x86_64 machine, GTK 3 and glibc 2.35 or newer (Ubuntu 22.04, Debian

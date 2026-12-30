@@ -15,13 +15,14 @@ tool/e2e.sh          # after packaging/build.sh
 ## Releases
 
 Pushing a `v*` tag publishes a GitHub release with the packages. Ask the owner
-before tagging. Bump `pubspec.yaml`, `manifest.json` and the version in the
-README's download links together.
+before tagging. Bump `pubspec.yaml`, `manifest.json`, `appVersion` in
+`lib/ui/settings/account_groups.dart` and the README's download links together.
 
 ## Omarchy marketplace
 
-Not submitted yet: the owner wants to try the app against a real YPT account
-first. Submitting needs their approval of the exact issue text.
+Listed or submitted as `yptux.timer`. The ID is permanent. Each listing is tied
+to one commit: after changing the widget, file their "Plugin verification" issue
+for the new commit, with the owner's approval.
 
 ## Rules
 

@@ -1,7 +1,7 @@
 name: yptux
 description: An unofficial YPT (Yeolpumta) study timer client for the Linux desktop.
 publish_to: 'none'
-version: 0.1.0
+version: 0.1.1
 
 environment:
   sdk: ^3.13.0
