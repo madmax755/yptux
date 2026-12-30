@@ -111,10 +111,12 @@ fake() {
     curl -sf -X POST "$YPTUX_API_BASE/__fake/$1" -d "$2" >/dev/null
 }
 requests() {
-    curl -sf "$YPTUX_API_BASE/__fake/log" | python3 -I -c '
+    curl -sf -o "$E2E_DIR/requests.json" "$YPTUX_API_BASE/__fake/log" || return
+    python3 -I -c '
 import json, sys
-for r in json.load(sys.stdin)["requests"]:
-    print(r["method"], r["path"].split("?")[0], (r["body"] or {}).get("subject", ""))'
+for r in json.load(open(sys.argv[1]))["requests"]:
+    print(r["method"], r["path"].split("?")[0], (r["body"] or {}).get("subject", ""))' \
+        "$E2E_DIR/requests.json"
 }
 study() {
     requests | sed -nE "s,^POST /study/(start|stop) ,\1 ,p; s,^POST /logs/v2/study/manual ,manual ,p"
